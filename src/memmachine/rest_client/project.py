@@ -96,6 +96,8 @@ class Project:
 
     def memory(
         self,
+        workspace_id: str | None = None,
+        peer_id: str | None = None,
         metadata: dict[str, str] | None = None,
         **kwargs: dict[str, Any],
     ) -> Memory:
@@ -118,6 +120,8 @@ class Project:
             client=self.client,
             org_id=self.org_id,
             project_id=self.project_id,
+            workspace_id=workspace_id,
+            peer_id=peer_id,
             metadata=metadata,
             **kwargs,
         )

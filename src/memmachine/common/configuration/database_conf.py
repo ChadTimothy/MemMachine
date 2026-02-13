@@ -12,22 +12,26 @@ from memmachine.common.configuration.mixin_confs import (
 )
 
 
-class Neo4jConf(YamlSerializableMixin, PasswordMixin):
-    """Configuration options for a Neo4j instance."""
 
-    uri: str = Field(default="", description="Neo4j database URI")
-    host: str = Field(default="localhost", description="neo4j connection host")
-    port: int = Field(default=7687, description="neo4j connection port")
-    user: str = Field(default="neo4j", description="neo4j username")
+class FalkorDBConf(YamlSerializableMixin, PasswordMixin):
+    """Configuration options for a FalkorDB instance."""
+
+    host: str = Field(default="localhost", description="FalkorDB connection host")
+    port: int = Field(default=6379, description="FalkorDB connection port (Redis protocol)")
     password: SecretStr = Field(
-        default=SecretStr("neo4j_password"),
+        default=SecretStr(""),
         description=(
-            "Password for the Neo4j database user. "
-            "If not explicitly set, a default placeholder value is used. "
+            "Password for the FalkorDB instance. "
+            "Leave empty for no authentication. "
             "You may reference an environment variable using `$ENV` or `${ENV}` "
-            "syntax (for example, `$NEO4J_PASSWORD`)."
+            "syntax (for example, `$FALKORDB_PASSWORD`)."
         ),
     )
+    graph_name: str = Field(
+        default="memmachine",
+        description="Name of the FalkorDB graph to use",
+    )
+    ssl: bool = Field(default=False, description="Whether to use SSL for the connection")
     force_exact_similarity_search: bool = Field(
         default=False,
         description="Whether to force exact similarity search",
@@ -36,37 +40,16 @@ class Neo4jConf(YamlSerializableMixin, PasswordMixin):
         default=None,
         description=(
             "Minimum number of entities in a collection or relationship "
-            "required before Neo4j automatically creates a range index."
+            "required before FalkorDB automatically creates a range index."
         ),
     )
     vector_index_creation_threshold: int | None = Field(
         default=None,
         description=(
             "Minimum number of entities in a collection or relationship "
-            "required before Neo4j automatically creates a vector index."
+            "required before FalkorDB automatically creates a vector index."
         ),
     )
-    max_connection_pool_size: int | None = Field(
-        default=None,
-        description=(
-            "Maximum number of connections to maintain in the connection pool. "
-            "Internal default is 100."
-        ),
-    )
-    connection_acquisition_timeout: float | None = Field(
-        default=None,
-        description=(
-            "Maximum time in seconds to wait for a connection from the pool. "
-            "Internal default is 60.0."
-        ),
-    )
-
-    def get_uri(self) -> str:
-        if self.uri:
-            return self.uri
-        if "neo4j+s://" in self.host:
-            return self.host
-        return f"bolt://{self.host}:{self.port}"
 
 
 class SqlAlchemyConf(YamlSerializableMixin, PasswordMixin):
@@ -152,18 +135,18 @@ class SupportedDB(str, Enum):
     """Supported database providers."""
 
     # <-- Add these annotations so mypy knows these attributes exist
-    conf_cls: type[Neo4jConf] | type[SqlAlchemyConf]
+    conf_cls: type[SqlAlchemyConf] | type[FalkorDBConf]
     dialect: str | None
     driver: str | None
 
-    NEO4J = ("neo4j", Neo4jConf, None, None)
+    FALKORDB = ("falkordb", FalkorDBConf, None, None)
     POSTGRES = ("postgres", SqlAlchemyConf, "postgresql", "asyncpg")
     SQLITE = ("sqlite", SqlAlchemyConf, "sqlite", "aiosqlite")
 
     def __new__(
         cls,
         value: str,
-        conf_cls: type[Neo4jConf] | type[SqlAlchemyConf],
+        conf_cls: type[SqlAlchemyConf] | type[FalkorDBConf],
         dialect: str | None,
         driver: str | None,
     ) -> Self:
@@ -184,26 +167,26 @@ class SupportedDB(str, Enum):
             f"Unsupported provider '{provider}'. Supported providers are: {valid}"
         )
 
-    def build_config(self, conf: dict) -> Neo4jConf | SqlAlchemyConf:
-        if self is SupportedDB.NEO4J:
+    def build_config(self, conf: dict) -> SqlAlchemyConf | FalkorDBConf:
+        if self is SupportedDB.FALKORDB:
             return self.conf_cls(**conf)
         conf_copy = {**conf, "dialect": self.dialect, "driver": self.driver}
         return self.conf_cls(**conf_copy)
 
     @property
-    def is_neo4j(self) -> bool:
-        return self is SupportedDB.NEO4J
+    def is_falkordb(self) -> bool:
+        return self is SupportedDB.FALKORDB
 
 
 class DatabasesConf(BaseModel):
     """Top-level storage configuration mapping identifiers to backends."""
 
-    neo4j_confs: dict[str, Neo4jConf] = {}
+    falkordb_confs: dict[str, FalkorDBConf] = {}
     relational_db_confs: dict[str, SqlAlchemyConf] = {}
 
     PROVIDER_KEY: ClassVar[str] = "provider"
     CONFIG_KEY: ClassVar[str] = "config"
-    NEO4J: ClassVar[str] = "neo4j"
+    FALKORDB: ClassVar[str] = "falkordb"
     RELATIONAL_DB: ClassVar[str] = "relational-db"
     POSTGRES: ClassVar[str] = "postgres"
     POSTGRESQL: ClassVar[str] = "postgresql"
@@ -216,8 +199,8 @@ class DatabasesConf(BaseModel):
 
         def add_database(db_id: str, db_type: str, config: dict) -> None:
             provider = self.SQLITE
-            if db_type == self.NEO4J:
-                provider = self.NEO4J
+            if db_type == self.FALKORDB:
+                provider = self.FALKORDB
             elif db_type == self.RELATIONAL_DB:
                 dialect = config.get(self.DIALECT)
                 if dialect == self.POSTGRESQL:
@@ -229,8 +212,10 @@ class DatabasesConf(BaseModel):
                 self.CONFIG_KEY: config,
             }
 
-        for database_id, conf in self.neo4j_confs.items():
-            add_database(database_id, self.NEO4J, conf.to_yaml_dict())
+
+
+        for database_id, conf in self.falkordb_confs.items():
+            add_database(database_id, self.FALKORDB, conf.to_yaml_dict())
 
         for database_id, conf in self.relational_db_confs.items():
             add_database(database_id, self.RELATIONAL_DB, conf.to_yaml_dict())
@@ -248,7 +233,7 @@ class DatabasesConf(BaseModel):
         if isinstance(databases, cls):
             return databases
 
-        neo4j_dict = {}
+        falkordb_dict = {}
         relational_db_dict = {}
 
         for database_id, resource_definition in databases.items():
@@ -258,12 +243,12 @@ class DatabasesConf(BaseModel):
             provider = SupportedDB.from_provider(provider_str)
             config_obj = provider.build_config(conf)
 
-            if provider.is_neo4j:
-                neo4j_dict[database_id] = config_obj
+            if provider.is_falkordb:
+                falkordb_dict[database_id] = config_obj
             else:
                 relational_db_dict[database_id] = config_obj
 
         return cls(
-            neo4j_confs=neo4j_dict,
+            falkordb_confs=falkordb_dict,
             relational_db_confs=relational_db_dict,
         )

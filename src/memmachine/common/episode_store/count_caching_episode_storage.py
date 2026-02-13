@@ -60,8 +60,20 @@ class CountCachingEpisodeStorage(EpisodeStorage):
         self,
         session_key: str,
         episodes: list[EpisodeEntry],
+        *,
+        workspace_id: str | None = None,
+        session_id: str | None = None,
+        observer_peer_id: str | None = None,
+        observed_peer_id: str | None = None,
     ) -> list[Episode]:
-        stored = await self._wrapped.add_episodes(session_key, episodes)
+        stored = await self._wrapped.add_episodes(
+            session_key, 
+            episodes,
+            workspace_id=workspace_id,
+            session_id=session_id,
+            observer_peer_id=observer_peer_id,
+            observed_peer_id=observed_peer_id,
+        )
 
         async with self._lock:
             entry = self._count_cache.get(session_key)

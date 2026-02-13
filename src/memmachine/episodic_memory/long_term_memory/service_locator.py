@@ -23,5 +23,8 @@ async def long_term_memory_params_from_config(
         vector_graph_store=vector_graph_store,
         embedder=embedder,
         reranker=reranker,
+        workspace_id=config.workspace_id,
+        observer_peer_id=config.observer_peer_id,
+        observed_peer_id=config.observed_peer_id,
         message_sentence_chunking=config.message_sentence_chunking,
     )

@@ -56,6 +56,18 @@ class LongTermMemoryParams(BaseModel):
         ...,
         description="Session identifier",
     )
+    workspace_id: str = Field(
+        "ws_legacy",
+        description="Workspace identifier",
+    )
+    observer_peer_id: str = Field(
+        "default",
+        description="Observer peer identifier",
+    )
+    observed_peer_id: str = Field(
+        "default",
+        description="Observed peer identifier",
+    )
     vector_graph_store: InstanceOf[VectorGraphStore] = Field(
         ...,
         description="VectorGraphStore instance for storing and retrieving memories",
@@ -84,6 +96,9 @@ class LongTermMemory:
         self._declarative_memory = DeclarativeMemory(
             DeclarativeMemoryParams(
                 session_id=params.session_id,
+                workspace_id=params.workspace_id,
+                observer_peer_id=params.observer_peer_id,
+                observed_peer_id=params.observed_peer_id,
                 vector_graph_store=params.vector_graph_store,
                 embedder=params.embedder,
                 reranker=params.reranker,

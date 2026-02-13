@@ -24,11 +24,12 @@ from memmachine.semantic_memory.semantic_model import (
     SetIdT,
 )
 from memmachine.semantic_memory.semantic_session_manager import SemanticSessionManager
-from memmachine.semantic_memory.storage.neo4j_semantic_storage import (
-    Neo4jSemanticStorage,
-)
+
 from memmachine.semantic_memory.storage.sqlalchemy_pgvector_semantic import (
     SqlAlchemyPgVectorSemanticStorage,
+)
+from memmachine.semantic_memory.storage.falkordb_semantic_storage import (
+    FalkorDBSemanticStorage,
 )
 from memmachine.semantic_memory.storage.storage_base import SemanticStorage
 
@@ -72,17 +73,16 @@ class SemanticResourceManager:
 
         # TODO: validate/choose based on database provider
         storage: SemanticStorage
-        try:
+        db_manager = self._resource_manager.database_manager
+        
+        if database in db_manager.conf.falkordb_confs:
+            vector_store = await self._resource_manager.get_vector_graph_store(database)
+            storage = FalkorDBSemanticStorage(vector_store)
+        else:
             sql_engine = await self._resource_manager.get_sql_engine(
                 database, validate=True
             )
             storage = SqlAlchemyPgVectorSemanticStorage(sql_engine)
-        except ValueError:
-            # try graph store
-            neo4j_engine = await self._resource_manager.get_neo4j_driver(
-                database, validate=True
-            )
-            storage = Neo4jSemanticStorage(neo4j_engine)
 
         await storage.startup()
         return storage

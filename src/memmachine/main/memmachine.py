@@ -69,6 +69,12 @@ class MemMachine:
         @property
         def session_key(self) -> str: ...
 
+        @property
+        def workspace_id(self) -> str: ...
+
+        @property
+        def peer_id(self) -> str: ...
+
     def __init__(
         self, conf: Configuration, resources: ResourceManagerImpl | None = None
     ) -> None:
@@ -236,7 +242,7 @@ class MemMachine:
                     self._conf.check_reranker(episodic_conf.long_term_memory.reranker)
         except ValidationError as e:
             logger.exception(
-                "Faield to merge configuration: %s, %s",
+                "Failed to merge configuration: %s, %s",
                 str(user_conf),
                 str(self._conf.episodic_memory),
             )
@@ -465,6 +471,10 @@ class MemMachine:
         episodes = await episode_storage.add_episodes(
             session_data.session_key,
             episode_entries,
+            workspace_id=session_data.workspace_id,
+            session_id=session_data.session_id,
+            observer_peer_id=session_data.peer_id,
+            observed_peer_id="default",  # Default for now
         )
         episode_ids = [e.uid for e in episodes]
 
@@ -583,6 +593,14 @@ class MemMachine:
         semantic_task: Task | None = None
 
         property_filter = parse_filter(search_filter) if search_filter else None
+
+        if session_data.workspace_id:
+            ws_filter = FilterComparison(field="workspace_id", op="=", value=session_data.workspace_id)
+            property_filter = self._merge_filter_exprs(ws_filter, property_filter)
+
+        if session_data.peer_id:
+            peer_filter = FilterComparison(field="observer_peer_id", op="=", value=session_data.peer_id)
+            property_filter = self._merge_filter_exprs(peer_filter, property_filter)
         if MemoryType.Episodic in target_memories:
             episodic_task = asyncio.create_task(
                 self._search_episodic_memory(
@@ -650,13 +668,24 @@ class MemMachine:
 
         if MemoryType.Episodic in target_memories:
             episode_storage = await self._resources.get_episode_storage()
-            session_filter = FilterComparison(
+            combined_filter = FilterComparison(
                 field="session_key",
                 op="=",
                 value=session_data.session_key,
             )
+            if session_data.workspace_id:
+                combined_filter = self._merge_filter_exprs(
+                    combined_filter,
+                    FilterComparison(field="workspace_id", op="=", value=session_data.workspace_id)
+                )
+            if session_data.peer_id:
+                combined_filter = self._merge_filter_exprs(
+                    combined_filter,
+                    FilterComparison(field="observer_peer_id", op="=", value=session_data.peer_id)
+                )
+
             combined_filter = self._merge_filter_exprs(
-                session_filter,
+                combined_filter,
                 search_filter_expr,
             )
             episodic_task = asyncio.create_task(
@@ -706,14 +735,24 @@ class MemMachine:
         """
         episode_storage = await self._resources.get_episode_storage()
 
-        session_filter = FilterComparison(
+        combined_filter = FilterComparison(
             field="session_key",
             op="=",
             value=session_data.session_key,
         )
+        if session_data.workspace_id:
+            combined_filter = self._merge_filter_exprs(
+                combined_filter,
+                FilterComparison(field="workspace_id", op="=", value=session_data.workspace_id)
+            )
+        if session_data.peer_id:
+            combined_filter = self._merge_filter_exprs(
+                combined_filter,
+                FilterComparison(field="observer_peer_id", op="=", value=session_data.peer_id)
+            )
 
         search_filter_expr = parse_filter(search_filter) if search_filter else None
-        combined_filter = self._merge_filter_exprs(session_filter, search_filter_expr)
+        combined_filter = self._merge_filter_exprs(combined_filter, search_filter_expr)
 
         return await episode_storage.get_episode_messages_count(
             filter_expr=combined_filter,
@@ -773,6 +812,7 @@ class MemMachine:
 
     async def add_feature(
         self,
+        session_data: InstanceOf[SessionData],
         *,
         set_id: SetIdT,
         category_name: str,
@@ -801,6 +841,7 @@ class MemMachine:
         semantic_session = await self._resources.get_semantic_session_manager()
 
         return await semantic_session.add_feature(
+            session_data=session_data,
             set_id=set_id,
             feature_metadata=feature_metadata,
             category_name=category_name,

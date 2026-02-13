@@ -28,6 +28,11 @@ class EpisodeStorage(ABC):
         self,
         session_key: str,
         episodes: list[EpisodeEntry],
+        *,
+        workspace_id: str | None = None,
+        session_id: str | None = None,
+        observer_peer_id: str | None = None,
+        observed_peer_id: str | None = None,
     ) -> list[Episode]:
         raise NotImplementedError
 

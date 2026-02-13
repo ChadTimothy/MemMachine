@@ -222,7 +222,13 @@ class SemanticService:
 
         return res
 
-    async def add_messages(self, set_id: SetIdT, history_ids: list[EpisodeIdT]) -> None:
+    async def add_messages(
+        self,
+        set_id: SetIdT,
+        history_ids: list[EpisodeIdT],
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
+    ) -> None:
         logger.info("Adding messages to set %s: %s", set_id, history_ids)
 
         res = await asyncio.gather(
@@ -230,6 +236,8 @@ class SemanticService:
                 self._semantic_storage.add_history_to_set(
                     set_id=set_id,
                     history_id=h_id,
+                    workspace_id=workspace_id,
+                    observer_peer_id=observer_peer_id,
                 )
                 for h_id in history_ids
             ],
@@ -242,6 +250,8 @@ class SemanticService:
         self,
         history_id: EpisodeIdT,
         set_ids: list[SetIdT],
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
     ) -> None:
         assert len(set_ids) == len(set(set_ids))
 
@@ -252,6 +262,8 @@ class SemanticService:
                 self._semantic_storage.add_history_to_set(
                     set_id=set_id,
                     history_id=history_id,
+                    workspace_id=workspace_id,
+                    observer_peer_id=observer_peer_id,
                 )
                 for set_id in set_ids
             ],
@@ -265,12 +277,19 @@ class SemanticService:
 
         await self._semantic_storage.delete_history_set(set_ids=set_ids)
 
-    async def number_of_uningested(self, set_ids: list[SetIdT]) -> int:
+    async def number_of_uningested(
+        self,
+        set_ids: list[SetIdT],
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
+    ) -> int:
         logger.debug("Getting number of uningested messages for set ids %s", set_ids)
 
         return await self._semantic_storage.get_history_messages_count(
             set_ids=set_ids,
             is_ingested=False,
+            workspace_id=workspace_id,
+            observer_peer_id=observer_peer_id,
         )
 
     async def add_new_feature(
@@ -281,6 +300,8 @@ class SemanticService:
         feature: str,
         value: str,
         tag: str,
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
         metadata: dict[str, str] | None = None,
         citations: list[EpisodeIdT] | None = None,
     ) -> FeatureIdT:
@@ -301,6 +322,8 @@ class SemanticService:
             feature=feature,
             value=value,
             tag=tag,
+            workspace_id=workspace_id,
+            observer_peer_id=observer_peer_id,
             metadata=metadata,
             embedding=np.array(embedding),
         )

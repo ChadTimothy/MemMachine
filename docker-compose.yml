@@ -14,7 +14,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-memmachine} -d ${POSTGRES_DB:-memmachine}"]
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-memmachine} -d ${POSTGRES_DB:-memmachine}" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -22,37 +22,20 @@ services:
     networks:
       - memmachine-network
 
-  # Neo4j database for graph storage
-  neo4j:
-    image: neo4j:5.23-community
-    container_name: memmachine-neo4j
+  # FalkorDB graph database
+  falkordb:
+    image: falkordb/falkordb:latest
+    container_name: memmachine-falkordb
     restart: unless-stopped
     ports:
-      - "${NEO4J_HTTP_PORT:-7474}:7474"  # HTTP
-      - "${NEO4J_HTTPS_PORT:-7473}:7473"  # HTTPS
-      - "${NEO4J_PORT:-7687}:7687"  # Bolt
-    environment:
-      NEO4J_EDITION: community
-      NEO4J_AUTH: ${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:-neo4j_password}
-      NEO4J_server_bolt_thread__pool__max__size: 2000
-      NEO4J_server_memory_heap_initial__size: 512m
-      NEO4J_server_memory_heap_max__size: 1G
-      NEO4J_server_default__listen__address: 0.0.0.0
-      NEO4J_server_bolt_listen__address: 0.0.0.0:7687
-      NEO4J_server_http_listen__address: 0.0.0.0:7474
-      NEO4J_server_https_listen__address: 0.0.0.0:7473
-      NEO4J_PLUGINS: '["apoc", "graph-data-science"]'
+      - "${FALKORDB_PORT:-6379}:6379"
     volumes:
-      - neo4j_data:/data
-      - neo4j_logs:/logs
-      - neo4j_import:/var/lib/neo4j/import
-      - neo4j_plugins:/plugins
+      - falkordb_data:/data
     healthcheck:
-      test: ["CMD", "cypher-shell", "-u", "${NEO4J_USER:-neo4j}", "-p", "${NEO4J_PASSWORD:-neo4j_password}", "RETURN 1"]
-      interval: 30s
-      timeout: 10s
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
       retries: 5
-      start_period: 30s
     networks:
       - memmachine-network
 
@@ -72,11 +55,10 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-memmachine_password}
       POSTGRES_DB: ${POSTGRES_DB:-memmachine}
 
-      # Neo4j configuration
-      NEO4J_HOST: ${NEO4J_HOST:-neo4j}
-      NEO4J_PORT: ${NEO4J_PORT:-7687}
-      NEO4J_USER: ${NEO4J_USER:-neo4j}
-      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-neo4j_password}
+      # FalkorDB configuration
+      FalkorDB_HOST: ${FALKORDB_HOST:-falkordb}
+      FalkorDB_PORT: ${FALKORDB_PORT:-6379}
+      FalkorDB_PASSWORD: ${FALKORDB_PASSWORD:-}
 
       # Application configuration
       MEMORY_CONFIG: ${MEMORY_CONFIG:-/app/configuration.yml}
@@ -94,10 +76,11 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      neo4j:
+      falkordb:
         condition: service_healthy
+
     healthcheck:
-      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/api/v2/health"]
+      test: [ "CMD", "curl", "--fail", "--silent", "http://localhost:8080/api/v2/health" ]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -119,14 +102,10 @@ services:
 volumes:
   postgres_data:
     driver: local
-  neo4j_data:
+
+  falkordb_data:
     driver: local
-  neo4j_logs:
-    driver: local
-  neo4j_import:
-    driver: local
-  neo4j_plugins:
-    driver: local
+
   memmachine_logs:
     driver: local
 

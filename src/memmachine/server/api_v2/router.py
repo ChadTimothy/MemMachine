@@ -3,7 +3,7 @@
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, FastAPI, Response
+from fastapi import APIRouter, Depends, FastAPI, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from memmachine import MemMachine
@@ -88,14 +88,24 @@ from memmachine.server.api_v2.service import (
     get_memmachine,
 )
 
+from memmachine.server.api_v2.workspaces import workspace_router
+from memmachine.server.api_v2.peers import peer_router
+from memmachine.server.api_v2.sessions import session_router
+from memmachine.server.api_v2.memories import memory_router
+
 logger = logging.getLogger(__name__)
 
 
 router = APIRouter()
+router.include_router(workspace_router)
+router.include_router(peer_router)
+router.include_router(session_router)
+router.include_router(memory_router)
 
 
 @router.post("/projects", status_code=201, description=RouterDoc.CREATE_PROJECT)
 async def create_project(
+    request: Request,
     spec: CreateProjectSpec,
     memmachine: Annotated[MemMachine, Depends(get_memmachine)],
 ) -> ProjectResponse:
@@ -103,6 +113,8 @@ async def create_project(
     session_data = _SessionData(
         org_id=spec.org_id,
         project_id=spec.project_id,
+        workspace_id=getattr(request.state, "workspace_id", "ws_legacy"),
+        peer_id=getattr(request.state, "peer_id", "default"),
     )
     try:
         user_conf = EpisodicMemoryConfPartial(
@@ -140,6 +152,7 @@ async def create_project(
 
 @router.post("/projects/get", description=RouterDoc.GET_PROJECT)
 async def get_project(
+    request: Request,
     spec: GetProjectSpec,
     memmachine: Annotated[MemMachine, Depends(get_memmachine)],
 ) -> ProjectResponse:
@@ -147,6 +160,8 @@ async def get_project(
     session_data = _SessionData(
         org_id=spec.org_id,
         project_id=spec.project_id,
+        workspace_id=getattr(request.state, "workspace_id", "ws_legacy"),
+        peer_id=getattr(request.state, "peer_id", "default"),
     )
     try:
         session_info = await memmachine.get_session(
@@ -170,6 +185,7 @@ async def get_project(
 
 @router.post("/projects/episode_count/get", description=RouterDoc.GET_EPISODE_COUNT)
 async def get_episode_count(
+    request: Request,
     spec: GetProjectSpec,
     memmachine: Annotated[MemMachine, Depends(get_memmachine)],
 ) -> EpisodeCountResponse:
@@ -177,6 +193,8 @@ async def get_episode_count(
     session_data = _SessionData(
         org_id=spec.org_id,
         project_id=spec.project_id,
+        workspace_id=getattr(request.state, "workspace_id", "ws_legacy"),
+        peer_id=getattr(request.state, "peer_id", "default"),
     )
     try:
         count = await memmachine.episodes_count(session_data=session_data)
@@ -204,6 +222,7 @@ async def list_projects(
 
 @router.post("/projects/delete", status_code=204, description=RouterDoc.DELETE_PROJECT)
 async def delete_project(
+    request: Request,
     spec: DeleteProjectSpec,
     memmachine: Annotated[MemMachine, Depends(get_memmachine)],
 ) -> None:
@@ -211,6 +230,8 @@ async def delete_project(
     session_data = _SessionData(
         org_id=spec.org_id,
         project_id=spec.project_id,
+        workspace_id=getattr(request.state, "workspace_id", "ws_legacy"),
+        peer_id=getattr(request.state, "peer_id", "default"),
     )
     try:
         await memmachine.delete_session(session_data)
@@ -222,6 +243,7 @@ async def delete_project(
 
 @router.post("/memories", description=RouterDoc.ADD_MEMORIES)
 async def add_memories(
+    request: Request,
     spec: AddMemoriesSpec,
     memmachine: Annotated[MemMachine, Depends(get_memmachine)],
 ) -> AddMemoriesResponse:
@@ -229,7 +251,11 @@ async def add_memories(
     # Use types from spec if provided, otherwise use all memory types
     target_memories = spec.types or ALL_MEMORY_TYPES
     results = await _add_messages_to(
-        target_memories=target_memories, spec=spec, memmachine=memmachine
+        target_memories=target_memories,
+        spec=spec,
+        memmachine=memmachine,
+        workspace_id=getattr(request.state, "workspace_id", "ws_legacy"),
+        peer_id=getattr(request.state, "peer_id", "default"),
     )
     return AddMemoriesResponse(results=results)
 
@@ -240,6 +266,7 @@ async def add_memories(
     response_model_exclude_none=True,
 )
 async def search_memories(
+    request: Request,
     spec: SearchMemoriesSpec,
     memmachine: Annotated[MemMachine, Depends(get_memmachine)],
 ) -> SearchResult:
@@ -247,7 +274,11 @@ async def search_memories(
     target_memories = spec.types or ALL_MEMORY_TYPES
     try:
         return await _search_target_memories(
-            target_memories=target_memories, spec=spec, memmachine=memmachine
+            target_memories=target_memories,
+            spec=spec,
+            memmachine=memmachine,
+            workspace_id=getattr(request.state, "workspace_id", "ws_legacy"),
+            peer_id=getattr(request.state, "peer_id", "default"),
         )
     except ValueError as e:
         raise RestError(code=422, message="invalid argument", ex=e) from e
@@ -263,13 +294,18 @@ async def search_memories(
     response_model_exclude_none=True,
 )
 async def list_memories(
+    request: Request,
     spec: ListMemoriesSpec,
     memmachine: Annotated[MemMachine, Depends(get_memmachine)],
 ) -> ListResult:
     """List memories in a project."""
     target_memories = [spec.type] if spec.type is not None else ALL_MEMORY_TYPES
     return await _list_target_memories(
-        target_memories=target_memories, spec=spec, memmachine=memmachine
+        target_memories=target_memories,
+        spec=spec,
+        memmachine=memmachine,
+        workspace_id=getattr(request.state, "workspace_id", "ws_legacy"),
+        peer_id=getattr(request.state, "peer_id", "default"),
     )
 
 
@@ -288,6 +324,8 @@ async def delete_episodic_memory(
             session_data=_SessionData(
                 org_id=spec.org_id,
                 project_id=spec.project_id,
+                workspace_id=getattr(request.state, "workspace_id", "ws_legacy"),
+                peer_id=getattr(request.state, "peer_id", "default"),
             ),
             episode_ids=spec.get_ids(),
         )
@@ -333,12 +371,19 @@ async def delete_semantic_memory(
     description=RouterDoc.ADD_FEATURE,
 )
 async def add_feature(
+    request: Request,
     spec: AddFeatureSpec,
     memmachine: Annotated[MemMachine, Depends(get_memmachine)],
 ) -> AddFeatureResponse:
     """Add a semantic feature to a project."""
     try:
         feature_id = await memmachine.add_feature(
+            session_data=_SessionData(
+                org_id=spec.org_id,
+                project_id=spec.project_id,
+                workspace_id=getattr(request.state, "workspace_id", "ws_legacy"),
+                peer_id=getattr(request.state, "peer_id", "default"),
+            ),
             set_id=spec.set_id,
             category_name=spec.category_name,
             tag=spec.tag,
@@ -422,6 +467,7 @@ async def update_feature(
     description=RouterDoc.CREATE_SEMANTIC_SET_TYPE,
 )
 async def create_semantic_set_type(
+    request: Request,
     spec: CreateSemanticSetTypeSpec,
     memmachine: Annotated[MemMachine, Depends(get_memmachine)],
 ) -> CreateSemanticSetTypeResponse:
@@ -431,6 +477,8 @@ async def create_semantic_set_type(
             session_data=_SessionData(
                 org_id=spec.org_id,
                 project_id=spec.project_id,
+                workspace_id=getattr(request.state, "workspace_id", "ws_legacy"),
+                peer_id=getattr(request.state, "peer_id", "default"),
             ),
             is_org_level=spec.is_org_level,
             metadata_tags=spec.metadata_tags,
@@ -449,6 +497,7 @@ async def create_semantic_set_type(
     description=RouterDoc.LIST_SEMANTIC_SET_TYPES,
 )
 async def list_semantic_set_types(
+    request: Request,
     spec: ListSemanticSetTypesSpec,
     memmachine: Annotated[MemMachine, Depends(get_memmachine)],
 ) -> ListSemanticSetTypesResponse:
@@ -458,6 +507,8 @@ async def list_semantic_set_types(
             session_data=_SessionData(
                 org_id=spec.org_id,
                 project_id=spec.project_id,
+                workspace_id=getattr(request.state, "workspace_id", "ws_legacy"),
+                peer_id=getattr(request.state, "peer_id", "default"),
             ),
         )
         entries = [
@@ -500,6 +551,7 @@ async def delete_semantic_set_type(
     description=RouterDoc.GET_SEMANTIC_SET_ID,
 )
 async def get_semantic_set_id(
+    request: Request,
     spec: GetSemanticSetIdSpec,
     memmachine: Annotated[MemMachine, Depends(get_memmachine)],
 ) -> GetSemanticSetIdResponse:
@@ -509,6 +561,8 @@ async def get_semantic_set_id(
             session_data=_SessionData(
                 org_id=spec.org_id,
                 project_id=spec.project_id,
+                workspace_id=getattr(request.state, "workspace_id", "ws_legacy"),
+                peer_id=getattr(request.state, "peer_id", "default"),
             ),
             is_org_level=spec.is_org_level,
             metadata_tags=spec.metadata_tags,
@@ -526,6 +580,7 @@ async def get_semantic_set_id(
     description=RouterDoc.LIST_SEMANTIC_SET_IDS,
 )
 async def list_semantic_set_ids(
+    request: Request,
     spec: ListSemanticSetIdsSpec,
     memmachine: Annotated[MemMachine, Depends(get_memmachine)],
 ) -> ListSemanticSetIdsResponse:
@@ -535,6 +590,8 @@ async def list_semantic_set_ids(
             session_data=_SessionData(
                 org_id=spec.org_id,
                 project_id=spec.project_id,
+                workspace_id=getattr(request.state, "workspace_id", "ws_legacy"),
+                peer_id=getattr(request.state, "peer_id", "default"),
             ),
             set_metadata=spec.set_metadata,
         )
@@ -810,13 +867,19 @@ async def delete_semantic_tag(
     description=RouterDoc.GET_EPISODIC_MEMORY_CONFIG,
 )
 async def get_episodic_memory_config(
+    request: Request,
     spec: GetEpisodicMemoryConfigSpec,
     memmachine: Annotated[MemMachine, Depends(get_memmachine)],
 ) -> EpisodicMemoryConfigEntry:
     """Get episodic memory configuration for a project."""
-    session_key = f"{spec.org_id}/{spec.project_id}"
+    session_data = _SessionData(
+        org_id=spec.org_id,
+        project_id=spec.project_id,
+        workspace_id=getattr(request.state, "workspace_id", "ws_legacy"),
+        peer_id=getattr(request.state, "peer_id", "default"),
+    )
     try:
-        session_info = await memmachine.get_session(session_key=session_key)
+        session_info = await memmachine.get_session(session_key=session_data.session_key)
     except Exception as e:
         raise RestError(
             code=500, message="Unable to get episodic memory config", ex=e
@@ -837,14 +900,20 @@ async def get_episodic_memory_config(
     description=RouterDoc.CONFIGURE_EPISODIC_MEMORY,
 )
 async def configure_episodic_memory(
+    request: Request,
     spec: ConfigureEpisodicMemorySpec,
     memmachine: Annotated[MemMachine, Depends(get_memmachine)],
 ) -> None:
     """Configure episodic memory for a project."""
-    session_key = f"{spec.org_id}/{spec.project_id}"
+    session_data = _SessionData(
+        org_id=spec.org_id,
+        project_id=spec.project_id,
+        workspace_id=getattr(request.state, "workspace_id", "ws_legacy"),
+        peer_id=getattr(request.state, "peer_id", "default"),
+    )
     try:
         await memmachine.update_session_episodic_config(
-            session_key=session_key,
+            session_key=session_data.session_key,
             enabled=spec.enabled,
             long_term_memory_enabled=spec.long_term_memory_enabled,
             short_term_memory_enabled=spec.short_term_memory_enabled,
@@ -864,13 +933,19 @@ async def configure_episodic_memory(
     description=RouterDoc.GET_SHORT_TERM_MEMORY_CONFIG,
 )
 async def get_short_term_memory_config(
+    request: Request,
     spec: GetShortTermMemoryConfigSpec,
     memmachine: Annotated[MemMachine, Depends(get_memmachine)],
 ) -> ShortTermMemoryConfigEntry:
     """Get short-term memory configuration for a project."""
-    session_key = f"{spec.org_id}/{spec.project_id}"
+    session_data = _SessionData(
+        org_id=spec.org_id,
+        project_id=spec.project_id,
+        workspace_id=getattr(request.state, "workspace_id", "ws_legacy"),
+        peer_id=getattr(request.state, "peer_id", "default"),
+    )
     try:
-        session_info = await memmachine.get_session(session_key=session_key)
+        session_info = await memmachine.get_session(session_key=session_data.session_key)
     except Exception as e:
         raise RestError(
             code=500, message="Unable to get short-term memory config", ex=e
@@ -889,14 +964,20 @@ async def get_short_term_memory_config(
     description=RouterDoc.CONFIGURE_SHORT_TERM_MEMORY,
 )
 async def configure_short_term_memory(
+    request: Request,
     spec: ConfigureShortTermMemorySpec,
     memmachine: Annotated[MemMachine, Depends(get_memmachine)],
 ) -> None:
     """Configure short-term memory for a project."""
-    session_key = f"{spec.org_id}/{spec.project_id}"
+    session_data = _SessionData(
+        org_id=spec.org_id,
+        project_id=spec.project_id,
+        workspace_id=getattr(request.state, "workspace_id", "ws_legacy"),
+        peer_id=getattr(request.state, "peer_id", "default"),
+    )
     try:
         await memmachine.update_session_episodic_config(
-            session_key=session_key,
+            session_key=session_data.session_key,
             short_term_memory_enabled=spec.enabled,
         )
     except SessionNotFoundError as e:
@@ -914,13 +995,19 @@ async def configure_short_term_memory(
     description=RouterDoc.GET_LONG_TERM_MEMORY_CONFIG,
 )
 async def get_long_term_memory_config(
+    request: Request,
     spec: GetLongTermMemoryConfigSpec,
     memmachine: Annotated[MemMachine, Depends(get_memmachine)],
 ) -> LongTermMemoryConfigEntry:
     """Get long-term memory configuration for a project."""
-    session_key = f"{spec.org_id}/{spec.project_id}"
+    session_data = _SessionData(
+        org_id=spec.org_id,
+        project_id=spec.project_id,
+        workspace_id=getattr(request.state, "workspace_id", "ws_legacy"),
+        peer_id=getattr(request.state, "peer_id", "default"),
+    )
     try:
-        session_info = await memmachine.get_session(session_key=session_key)
+        session_info = await memmachine.get_session(session_key=session_data.session_key)
     except Exception as e:
         raise RestError(
             code=500, message="Unable to get long-term memory config", ex=e
@@ -939,14 +1026,20 @@ async def get_long_term_memory_config(
     description=RouterDoc.CONFIGURE_LONG_TERM_MEMORY,
 )
 async def configure_long_term_memory(
+    request: Request,
     spec: ConfigureLongTermMemorySpec,
     memmachine: Annotated[MemMachine, Depends(get_memmachine)],
 ) -> None:
     """Configure long-term memory for a project."""
-    session_key = f"{spec.org_id}/{spec.project_id}"
+    session_data = _SessionData(
+        org_id=spec.org_id,
+        project_id=spec.project_id,
+        workspace_id=getattr(request.state, "workspace_id", "ws_legacy"),
+        peer_id=getattr(request.state, "peer_id", "default"),
+    )
     try:
         await memmachine.update_session_episodic_config(
-            session_key=session_key,
+            session_key=session_data.session_key,
             long_term_memory_enabled=spec.enabled,
         )
     except SessionNotFoundError as e:
@@ -977,7 +1070,18 @@ async def health_check() -> dict[str, str]:
 
 def load_v2_api_router(app: FastAPI, *, with_config_api: bool = False) -> APIRouter:
     """Load the API v2 router."""
+    from memmachine.server.api_v2.auth import auth_router
+    from memmachine.server.api_v2.workspaces import workspace_router
+    from memmachine.server.api_v2.peers import peer_router
+    from memmachine.server.api_v2.sessions import session_router
+    from memmachine.server.api_v2.memories import memory_router
+
     app.include_router(router, prefix="/api/v2")
+    app.include_router(auth_router, prefix="/api/v2")
+    app.include_router(workspace_router, prefix="/api/v2")
+    app.include_router(peer_router, prefix="/api/v2")
+    app.include_router(session_router, prefix="/api/v2")
+    app.include_router(memory_router, prefix="/api/v2")
     if with_config_api:
         app.include_router(config_router, prefix="/api/v2")
     return router

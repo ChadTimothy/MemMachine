@@ -49,6 +49,12 @@ class Episode(BaseModel):
     session_key: str
     created_at: AwareDatetime
 
+    workspace_id: str = "ws_legacy"
+    session_id: str | None = None
+    observer_peer_id: str = "default"
+    observed_peer_id: str | None = None
+    is_self_observation: bool = True
+
     producer_id: str
     producer_role: str
     produced_for_id: str | None = None

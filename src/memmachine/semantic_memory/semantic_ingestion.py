@@ -55,18 +55,18 @@ class IngestionService:
         self._consolidation_threshold = params.consolidated_threshold
         self._debug_fail_loudly = params.debug_fail_loudly
 
-    async def process_set_ids(self, set_ids: list[SetIdT]) -> None:
-        async def _run(set_id: SetIdT) -> None:
+    async def process_set_ids(self, set_info: list[tuple[SetIdT, str, str]]) -> None:
+        async def _run(s_id: SetIdT, ws_id: str, peer_id: str) -> None:
             try:
-                await self._process_single_set(set_id)
+                await self._process_single_set(s_id, workspace_id=ws_id, observer_peer_id=peer_id)
             except Exception:
-                logger.exception("Failed to process set_id %s", set_id)
+                logger.exception("Failed to process set_id %s (ws=%s, peer=%s)", s_id, ws_id, peer_id)
                 raise
 
-        logger.info("Starting ingestion processing for set ids: %s", set_ids)
+        logger.info("Starting ingestion processing for set ids: %s", set_info)
 
         results = await asyncio.gather(
-            *[_run(set_id) for set_id in set_ids],
+            *[_run(s_id, ws_id, peer_id) for s_id, ws_id, peer_id in set_info],
             return_exceptions=True,
         )
 
@@ -74,13 +74,20 @@ class IngestionService:
         if len(errors) > 0:
             raise ExceptionGroup("Failed to process set ids", errors)
 
-    async def _process_single_set(self, set_id: str) -> None:  # noqa: C901
+    async def _process_single_set(
+        self, 
+        set_id: str,
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
+    ) -> None:  # noqa: C901
         resources = await self._resource_retriever(set_id)
 
         history_ids = await self._semantic_storage.get_history_messages(
             set_ids=[set_id],
             limit=50,
             is_ingested=False,
+            workspace_id=workspace_id,
+            observer_peer_id=observer_peer_id,
         )
 
         if len(resources.semantic_categories) == 0:
@@ -92,6 +99,8 @@ class IngestionService:
             await self._semantic_storage.mark_messages_ingested(
                 set_id=set_id,
                 history_ids=history_ids,
+                workspace_id=workspace_id,
+                observer_peer_id=observer_peer_id,
             )
 
         if len(history_ids) == 0:
@@ -139,6 +148,8 @@ class IngestionService:
 
                 features = await self._semantic_storage.get_feature_set(
                     filter_expr=filter_expr,
+                    workspace_id=workspace_id,
+                    observer_peer_id=observer_peer_id,
                 )
 
                 try:
@@ -165,6 +176,8 @@ class IngestionService:
                     category_name=semantic_category.name,
                     citation_id=message.uid,
                     embedder=resources.embedder,
+                    workspace_id=workspace_id,
+                    observer_peer_id=observer_peer_id,
                 )
 
                 mark_messages.append(message.uid)
@@ -190,11 +203,15 @@ class IngestionService:
         await self._semantic_storage.mark_messages_ingested(
             set_id=set_id,
             history_ids=mark_messages,
+            workspace_id=workspace_id,
+            observer_peer_id=observer_peer_id,
         )
 
         await self._consolidate_set_memories_if_applicable(
             set_id=set_id,
             resources=resources,
+            workspace_id=workspace_id,
+            observer_peer_id=observer_peer_id,
         )
 
     async def _apply_commands(
@@ -205,6 +222,8 @@ class IngestionService:
         category_name: str,
         citation_id: EpisodeIdT | None,
         embedder: InstanceOf[Embedder],
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
     ) -> None:
         for command in commands:
             match command.command:
@@ -218,6 +237,8 @@ class IngestionService:
                         value=command.value,
                         tag=command.tag,
                         embedding=np.array(value_embedding),
+                        workspace_id=workspace_id,
+                        observer_peer_id=observer_peer_id,
                     )
 
                     if citation_id is not None:
@@ -240,7 +261,9 @@ class IngestionService:
                     )
 
                     await self._semantic_storage.delete_feature_set(
-                        filter_expr=filter_expr
+                        filter_expr=filter_expr,
+                        workspace_id=workspace_id,
+                        observer_peer_id=observer_peer_id,
                     )
 
                 case _:
@@ -251,6 +274,8 @@ class IngestionService:
         *,
         set_id: SetIdT,
         resources: InstanceOf[Resources],
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
     ) -> None:
         async def _consolidate_type(
             semantic_category: InstanceOf[SemanticCategory],
@@ -268,6 +293,8 @@ class IngestionService:
                 filter_expr=filter_expr,
                 tag_threshold=self._consolidation_threshold,
                 load_citations=True,
+                workspace_id=workspace_id,
+                observer_peer_id=observer_peer_id,
             )
 
             consolidation_sections: list[list[SemanticFeature]] = list(
@@ -288,6 +315,8 @@ class IngestionService:
                         memories=section_features,
                         resources=resources,
                         semantic_category=semantic_category,
+                        workspace_id=workspace_id,
+                        observer_peer_id=observer_peer_id,
                     )
                     for section_features in consolidation_sections
                 ],
@@ -307,6 +336,8 @@ class IngestionService:
         memories: list[SemanticFeature],
         semantic_category: InstanceOf[SemanticCategory],
         resources: InstanceOf[Resources],
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
     ) -> None:
         try:
             consolidate_resp = await llm_consolidate_features(
@@ -357,6 +388,8 @@ class IngestionService:
                 feature=f.feature,
                 value=f.value,
                 embedding=np.array(value_embedding),
+                workspace_id=workspace_id,
+                observer_peer_id=observer_peer_id,
             )
 
             await self._semantic_storage.add_citations(f_id, citation_ids)

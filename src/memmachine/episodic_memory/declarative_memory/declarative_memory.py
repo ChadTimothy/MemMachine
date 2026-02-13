@@ -61,6 +61,18 @@ class DeclarativeMemoryParams(BaseModel):
         ...,
         description="Session identifier",
     )
+    workspace_id: str = Field(
+        "ws_legacy",
+        description="Workspace identifier",
+    )
+    observer_peer_id: str = Field(
+        "default",
+        description="Observer peer identifier",
+    )
+    observed_peer_id: str = Field(
+        "default",
+        description="Observed peer identifier",
+    )
     vector_graph_store: InstanceOf[VectorGraphStore] = Field(
         ...,
         description="VectorGraphStore instance for storing and retrieving memories",
@@ -92,6 +104,8 @@ class DeclarativeMemory:
 
         """
         session_id = params.session_id
+        workspace_id = params.workspace_id
+        observer_peer_id = params.observer_peer_id
 
         self._vector_graph_store = params.vector_graph_store
         self._embedder = params.embedder
@@ -99,10 +113,14 @@ class DeclarativeMemory:
 
         self._message_sentence_chunking = params.message_sentence_chunking
 
-        self._episode_collection = f"Episode_{session_id}"
-        self._derivative_collection = f"Derivative_{session_id}"
+        self._episode_collection = f"Episode_{workspace_id}_{observer_peer_id}"
+        self._derivative_collection = f"Derivative_{workspace_id}_{observer_peer_id}"
 
-        self._derived_from_relation = f"DERIVED_FROM_{session_id}"
+        self._derived_from_relation = f"DERIVED_FROM_{workspace_id}_{observer_peer_id}"
+
+        self._workspace_id = workspace_id
+        self._observer_peer_id = observer_peer_id
+        self._observed_peer_id = params.observed_peer_id
 
     async def add_episodes(
         self,
@@ -132,6 +150,9 @@ class DeclarativeMemory:
                     "content_type": episode.content_type.value,
                     "content": episode.content,
                     "user_metadata": json.dumps(episode.user_metadata),
+                    "workspace_id": self._workspace_id,
+                    "observer_peer_id": self._observer_peer_id,
+                    "observed_peer_id": self._observed_peer_id,
                 }
                 | {
                     mangle_filterable_property_key(key): value

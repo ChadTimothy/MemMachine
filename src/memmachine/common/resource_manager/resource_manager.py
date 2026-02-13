@@ -4,7 +4,7 @@ import asyncio
 import logging
 from asyncio import Lock
 
-from neo4j import AsyncDriver
+
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from memmachine.common.configuration import Configuration
@@ -25,16 +25,19 @@ from memmachine.common.resource_manager.language_model_manager import (
 from memmachine.common.resource_manager.reranker_manager import RerankerManager
 from memmachine.common.resource_manager.semantic_manager import SemanticResourceManager
 from memmachine.common.session_manager.session_data_manager import SessionDataManager
-from memmachine.common.session_manager.session_data_manager_sql_impl import (
-    SessionDataManagerSQL,
+from memmachine.session import SessionManager
+from memmachine.common.vector_graph_store.falkordb_vector_graph_store import (
+    FalkorDBVectorGraphStoreParams,
 )
 from memmachine.common.vector_graph_store import VectorGraphStore
 from memmachine.episodic_memory.episodic_memory_manager import (
     EpisodicMemoryManager,
     EpisodicMemoryManagerParams,
 )
+from memmachine.peer.peer_manager import PeerManager
 from memmachine.semantic_memory.semantic_memory import SemanticService
 from memmachine.semantic_memory.semantic_session_manager import SemanticSessionManager
+from memmachine.workspace.workspace_manager import WorkspaceManager
 
 logger = logging.getLogger(__name__)
 
@@ -65,11 +68,15 @@ class ResourceManagerImpl:
 
         self._episode_storage: EpisodeStorage | None = None
         self._semantic_manager: SemanticResourceManager | None = None
+        self._workspace_manager: WorkspaceManager | None = None
+        self._peer_manager: PeerManager | None = None
 
         self._session_data_manager_lock = Lock()
         self._episodic_memory_manager_lock = Lock()
         self._episode_storage_lock = Lock()
         self._semantic_manager_lock = Lock()
+        self._workspace_manager_lock = Lock()
+        self._peer_manager_lock = Lock()
 
     async def build(self) -> None:
         """Build all configured resources in parallel."""
@@ -100,11 +107,7 @@ class ResourceManagerImpl:
             name, validate=validate
         )
 
-    async def get_neo4j_driver(self, name: str, validate: bool = False) -> AsyncDriver:
-        """Return a Neo4j driver by name."""
-        return await self._database_manager.async_get_neo4j_driver(
-            name, validate=validate
-        )
+
 
     async def get_vector_graph_store(self, name: str) -> VectorGraphStore:
         """Return a vector graph store by name."""
@@ -137,10 +140,48 @@ class ResourceManagerImpl:
                     database = self._conf.session_manager.database
                     engine = await self.get_sql_engine(database)
 
-                    self._session_data_manager = SessionDataManagerSQL(engine)
+                    self._session_data_manager = SessionManager(engine)
                     await self._session_data_manager.create_tables()
         assert self._session_data_manager is not None
         return self._session_data_manager
+
+    async def get_workspace_manager(self) -> WorkspaceManager:
+        """Lazy-load the workspace manager."""
+        if self._workspace_manager is None:
+            async with self._workspace_manager_lock:
+                if self._workspace_manager is None:
+                    # Determine FalkorDB params from config
+                    falkor_confs = self._conf.resources.databases.falkordb_confs
+                    if falkor_confs:
+                        # Use the first available FalkorDB config
+                        conf = next(iter(falkor_confs.values()))
+                        params = FalkorDBVectorGraphStoreParams(
+                            host=conf.host,
+                            port=conf.port,
+                            password=conf.password.get_secret_value() if conf.password else "",
+                            ssl=conf.ssl,
+                            graph_name=conf.graph_name
+                        )
+                    else:
+                        # Fallback to defaults
+                        params = FalkorDBVectorGraphStoreParams()
+
+                    # Use session database for workspace metadata
+                    database = self._conf.session_manager.database
+                    engine = await self.get_sql_engine(database)
+
+                    self._workspace_manager = WorkspaceManager(params, engine)
+        return self._workspace_manager
+
+    async def get_peer_manager(self) -> PeerManager:
+        """Lazy-load the peer manager."""
+        if self._peer_manager is None:
+            async with self._peer_manager_lock:
+                if self._peer_manager is None:
+                    database = self._conf.session_manager.database
+                    engine = await self.get_sql_engine(database)
+                    self._peer_manager = PeerManager(engine)
+        return self._peer_manager
 
     async def get_episodic_memory_manager(self) -> EpisodicMemoryManager:
         """Lazy-load the episodic memory manager."""

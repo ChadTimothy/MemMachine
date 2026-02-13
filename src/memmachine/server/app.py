@@ -36,6 +36,7 @@ from memmachine.server.api_v2.mcp import (
     mcp_http_lifespan,
 )
 from memmachine.server.api_v2.router import RestError, load_v2_api_router
+from memmachine.server.auth_middleware import AuthMiddleware
 from memmachine.server.middleware import AccessLogMiddleware, RequestMetricsMiddleware
 
 logger = logging.getLogger(__name__)
@@ -91,6 +92,7 @@ app = MemMachineAPI(
 )
 app.add_middleware(cast(type, AccessLogMiddleware))
 app.add_middleware(cast(type, RequestMetricsMiddleware))
+app.add_middleware(AuthMiddleware)
 
 
 def start_http() -> None:

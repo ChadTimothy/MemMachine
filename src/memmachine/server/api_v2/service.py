@@ -36,16 +36,24 @@ async def get_memmachine(request: Request) -> MemMachine:
 class _SessionData:
     org_id: str
     project_id: str
+    workspace_id: str = "ws_legacy"
+    peer_id: str = "default"
 
     @property
     def session_key(self) -> str:
         return f"{self.org_id}/{self.project_id}"
+        
+    @property
+    def session_id(self) -> str:
+        return self.project_id
 
 
 async def _add_messages_to(
     target_memories: list[MemoryTypeE],
     spec: AddMemoriesSpec,
     memmachine: MemMachine,
+    workspace_id: str = "ws_legacy",
+    peer_id: str = "default",
 ) -> list[AddMemoryResult]:
     episodes: list[EpisodeEntry] = [
         EpisodeEntry(
@@ -64,6 +72,8 @@ async def _add_messages_to(
         session_data=_SessionData(
             org_id=spec.org_id,
             project_id=spec.project_id,
+            workspace_id=workspace_id,
+            peer_id=peer_id,
         ),
         episode_entries=episodes,
         target_memories=target_memories,
@@ -74,11 +84,15 @@ async def _add_messages_to(
 async def _delete_memories(
     spec: DeleteMemoriesSpec,
     memmachine: MemMachine,
+    workspace_id: str = "ws_legacy",
+    peer_id: str = "default",
 ) -> None:
     delete_episodes = memmachine.delete_episodes(
         session_data=_SessionData(
             org_id=spec.org_id,
             project_id=spec.project_id,
+            workspace_id=workspace_id,
+            peer_id=peer_id,
         ),
         episode_ids=spec.episodic_memory_uids,
     )
@@ -92,11 +106,15 @@ async def _search_target_memories(
     target_memories: list[MemoryTypeE],
     spec: SearchMemoriesSpec,
     memmachine: MemMachine,
+    workspace_id: str = "ws_legacy",
+    peer_id: str = "default",
 ) -> SearchResult:
     results = await memmachine.query_search(
         session_data=_SessionData(
             org_id=spec.org_id,
             project_id=spec.project_id,
+            workspace_id=workspace_id,
+            peer_id=peer_id,
         ),
         query=spec.query,
         target_memories=target_memories,
@@ -130,11 +148,15 @@ async def _list_target_memories(
     target_memories: list[MemoryTypeE],
     spec: ListMemoriesSpec,
     memmachine: MemMachine,
+    workspace_id: str = "ws_legacy",
+    peer_id: str = "default",
 ) -> ListResult:
     results = await memmachine.list_search(
         session_data=_SessionData(
             org_id=spec.org_id,
             project_id=spec.project_id,
+            workspace_id=workspace_id,
+            peer_id=peer_id,
         ),
         target_memories=target_memories,
         search_filter=spec.filter,

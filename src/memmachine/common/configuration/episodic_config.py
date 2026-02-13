@@ -62,6 +62,9 @@ class ShortTermMemoryConf(BaseModel):
         gt=0,
         description="The maximum length of short-term memory",
     )
+    workspace_id: str = Field("ws_legacy", description="Workspace identifier")
+    observer_peer_id: str = Field("default", description="Observer peer identifier")
+    observed_peer_id: str = Field("default", description="Observed peer identifier")
 
 
 class ShortTermMemoryConfPartial(BaseModel):
@@ -90,6 +93,13 @@ class ShortTermMemoryConfPartial(BaseModel):
         default=None,
         gt=0,
         description="The maximum length of short-term memory",
+    )
+    workspace_id: str | None = Field(default=None, description="Workspace identifier")
+    observer_peer_id: str | None = Field(
+        default=None, description="Observer peer identifier"
+    )
+    observed_peer_id: str | None = Field(
+        default=None, description="Observed peer identifier"
     )
 
     def merge(self, other: Self) -> ShortTermMemoryConf:
@@ -120,6 +130,9 @@ class LongTermMemoryConf(BaseModel):
         False,
         description="Whether to chunk message episodes into sentences for embedding",
     )
+    workspace_id: str = Field("ws_legacy", description="Workspace identifier")
+    observer_peer_id: str = Field("default", description="Observer peer identifier")
+    observed_peer_id: str = Field("default", description="Observed peer identifier")
 
 
 class LongTermMemoryConfPartial(BaseModel):
@@ -140,6 +153,13 @@ class LongTermMemoryConfPartial(BaseModel):
     reranker: str | None = Field(
         default=None,
         description="ID of the Reranker instance for reranking search results",
+    )
+    workspace_id: str | None = Field(default=None, description="Workspace identifier")
+    observer_peer_id: str | None = Field(
+        default=None, description="Observer peer identifier"
+    )
+    observed_peer_id: str | None = Field(
+        default=None, description="Observed peer identifier"
     )
 
     def merge(self, other: Self) -> LongTermMemoryConf:
@@ -179,6 +199,9 @@ class EpisodicMemoryConf(MetricsFactoryIdMixin, YamlSerializableMixin):
         default=True,
         description="Whether the episodic memory is enabled",
     )
+    workspace_id: str = Field("ws_legacy", description="Workspace identifier")
+    observer_peer_id: str = Field("default", description="Observer peer identifier")
+    observed_peer_id: str = Field("default", description="Observed peer identifier")
 
 
 class EpisodicMemoryConfPartial(YamlSerializableMixin):
@@ -213,6 +236,13 @@ class EpisodicMemoryConfPartial(YamlSerializableMixin):
         default=True,
         description="Whether the episodic memory is enabled",
     )
+    workspace_id: str | None = Field(default=None, description="Workspace identifier")
+    observer_peer_id: str | None = Field(
+        default=None, description="Observer peer identifier"
+    )
+    observed_peer_id: str | None = Field(
+        default=None, description="Observed peer identifier"
+    )
 
     def merge(self, other: Self) -> EpisodicMemoryConf:
         """Merge scalar fields, then merge nested configuration blocks."""
@@ -234,12 +264,28 @@ class EpisodicMemoryConfPartial(YamlSerializableMixin):
 
         stm_self.session_key = session_key
         ltm_self.session_id = session_key
+
+        workspace_id = merged.workspace_id or "ws_legacy"
+        observer_peer_id = merged.observer_peer_id or "default"
+        observed_peer_id = merged.observed_peer_id or "default"
+
+        stm_self.workspace_id = workspace_id
+        stm_self.observer_peer_id = observer_peer_id
+        stm_self.observed_peer_id = observed_peer_id
+
+        ltm_self.workspace_id = workspace_id
+        ltm_self.observer_peer_id = observer_peer_id
+        ltm_self.observed_peer_id = observed_peer_id
+
         stm_merged = stm_self.merge(stm_other)
         ltm_merged = ltm_self.merge(ltm_other)
 
         # ---- Step 4: update nested configuration in the base result ----
         return EpisodicMemoryConf(
             session_key=session_key,
+            workspace_id=workspace_id,
+            observer_peer_id=observer_peer_id,
+            observed_peer_id=observed_peer_id,
             metrics_factory_id=merged.metrics_factory_id
             if merged.metrics_factory_id is not None
             else "prometheus",

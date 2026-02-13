@@ -25,11 +25,11 @@ load_dotenv()  # Loads variables from .env file
 
 def pg_server() -> URL:
     """Build the PostgreSQL connection URL from environment variables."""
-    host = os.environ.get("POSTGRES_HOST")
-    port = os.environ.get("POSTGRES_PORT")
-    user = os.environ.get("POSTGRES_USER")
-    password = os.environ.get("POSTGRES_PASSWORD")
-    database = os.environ.get("POSTGRES_DB")
+    host = os.environ.get("POSTGRES_HOST", "localhost")
+    port = os.environ.get("POSTGRES_PORT", "5432")
+    user = os.environ.get("POSTGRES_USER", "memmachine")
+    password = os.environ.get("POSTGRES_PASSWORD", "memmachine_password")
+    database = os.environ.get("POSTGRES_DB", "memmachine")
 
     if not host or not port or not user or not password or not database:
         return URL.create("")

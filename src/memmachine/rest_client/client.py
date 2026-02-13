@@ -89,6 +89,8 @@ class MemMachineClient:
         self,
         api_key: str | None = None,
         base_url: str | None = None,
+        workspace_id: str | None = None,
+        peer_id: str | None = None,
         timeout: int = 30,
         max_retries: int = 3,
         **kwargs: ExtraOptions,
@@ -109,6 +111,8 @@ class MemMachineClient:
 
         """
         self.api_key = api_key
+        self.workspace_id = workspace_id
+        self.peer_id = peer_id
         self._extra_options = kwargs
         # base_url is required
         if base_url is None:
@@ -141,6 +145,10 @@ class MemMachineClient:
 
         if api_key:
             self._session.headers["Authorization"] = f"Bearer {api_key}"
+        if workspace_id:
+            self._session.headers["X-Workspace-Id"] = workspace_id
+        if peer_id:
+            self._session.headers["X-Peer-Id"] = peer_id
 
     class RequestExtraOptions(TypedDict, total=False):
         """Extra options for the HTTP request."""
@@ -164,6 +172,8 @@ class MemMachineClient:
         method: str,
         url: str,
         timeout: int | None = None,
+        workspace_id: str | None = None,
+        peer_id: str | None = None,
         **kwargs: Unpack[RequestExtraOptions],
     ) -> requests.Response:
         """
@@ -183,6 +193,17 @@ class MemMachineClient:
 
         """
         request_timeout = timeout if timeout is not None else self.timeout
+        
+        # Merge workspace/peer IDs into headers if provided specifically for this request
+        headers = dict(kwargs.get("headers", {}))
+        if workspace_id:
+            headers["X-Workspace-Id"] = workspace_id
+        if peer_id:
+            headers["X-Peer-Id"] = peer_id
+        
+        if headers:
+            kwargs["headers"] = headers  # type: ignore[typeddict-item]
+
         return self._session.request(method, url, timeout=request_timeout, **kwargs)
 
     def create_project(

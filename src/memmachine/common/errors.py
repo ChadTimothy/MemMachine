@@ -17,6 +17,10 @@ class ResourceNotFoundError(InvalidArgumentError):
     """Error when a specified resource is not found."""
 
 
+class ResourceAlreadyExistsError(InvalidArgumentError):
+    """Error when a resource already exists."""
+
+
 class RerankerNotFoundError(ResourceNotFoundError):
     """Error when a specified reranker is not found."""
 
@@ -114,8 +118,8 @@ class InvalidPasswordError(MemMachineError):
     """Error for invalid password scenarios."""
 
 
-class Neo4JConfigurationError(MemMachineError):
-    """Error related to Neo4J configuration."""
+class FalkorDBConfigurationError(MemMachineError):
+    """Error related to FalkorDB configuration."""
 
 
 class SQLConfigurationError(MemMachineError):

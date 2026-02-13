@@ -5,16 +5,19 @@ import subprocess
 from importlib.util import find_spec
 from unittest.mock import create_autospec
 
+from dotenv import find_dotenv, load_dotenv
+load_dotenv(find_dotenv(".env.test"))  # Load test environment variables
+
 import pytest
 import pytest_asyncio
-from neo4j import AsyncGraphDatabase
-from neo4j.exceptions import ServiceUnavailable
-from sqlalchemy import StaticPool
 from sqlalchemy.engine import URL
+
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.pool import StaticPool
 from testcontainers.core.waiting_utils import wait_container_is_ready
-from testcontainers.neo4j import Neo4jContainer
 from testcontainers.postgres import PostgresContainer
+from testcontainers.core.container import DockerContainer
+
 
 from memmachine.common.embedder.openai_embedder import (
     OpenAIEmbedder,
@@ -38,15 +41,20 @@ from memmachine.common.language_model.openai_responses_language_model import (
     OpenAIResponsesLanguageModel,
     OpenAIResponsesLanguageModelParams,
 )
+from memmachine.common.vector_graph_store import FalkorDBVectorGraphStore
+from memmachine.common.vector_graph_store.falkordb_vector_graph_store import (
+    FalkorDBVectorGraphStoreParams,
+)
 from memmachine.semantic_memory.config_store.config_store_sqlalchemy import (
     BaseSemanticConfigStore,
     SemanticConfigStorageSqlAlchemy,
 )
-from memmachine.semantic_memory.storage.neo4j_semantic_storage import (
-    Neo4jSemanticStorage,
-)
+
 from memmachine.semantic_memory.storage.sqlalchemy_pgvector_semantic import (
     SqlAlchemyPgVectorSemanticStorage,
+)
+from memmachine.semantic_memory.storage.falkordb_semantic_storage import (
+    FalkorDBSemanticStorage,
 )
 from tests.memmachine.common.reranker.fake_embedder import FakeEmbedder
 from tests.memmachine.semantic_memory.storage.in_memory_semantic_storage import (
@@ -273,14 +281,29 @@ def real_llm_model(request):
 
 @pytest.fixture(scope="session")
 def pg_container():
+    # If using real infrastructure, skip container setup
+    if os.environ.get("POSTGRES_HOST"):
+        yield None
+        return
+
     if not is_docker_available():
         pytest.skip("Docker is not available")
-    with PostgresContainer("pgvector/pgvector:pg16") as container:
+    with PostgresContainer("pgvector/pgvector:postgres-16") as container:
         yield container
 
 
 @pytest_asyncio.fixture(scope="session")
 async def pg_server(pg_container):
+    if os.environ.get("POSTGRES_HOST"):
+        yield {
+            "host": os.environ.get("POSTGRES_HOST"),
+            "port": int(os.environ.get("POSTGRES_PORT", 5432)),
+            "user": os.environ.get("POSTGRES_USER"),
+            "password": os.environ.get("POSTGRES_PASSWORD"),
+            "database": os.environ.get("POSTGRES_DB"),
+        }
+        return
+
     host = pg_container.get_container_host_ip()
     port = int(pg_container.get_exposed_port(5432))
     database = pg_container.dbname
@@ -353,57 +376,16 @@ async def in_memory_semantic_storage():
     await store.cleanup()
 
 
-@pytest.fixture(scope="session")
-def neo4j_container():
-    if not is_docker_available():
-        pytest.skip("Docker is not available")
 
-    class _Neo4jContainer(Neo4jContainer):
-        @wait_container_is_ready(ServiceUnavailable)
-        def _connect(self) -> None:
-            with self.get_driver() as driver:
-                driver.verify_connectivity()
-
-    username = "neo4j"
-    password = "password"
-    with _Neo4jContainer(
-        image="neo4j:5.23",
-        username=username,
-        password=password,
-    ) as container:
-        yield {
-            "uri": container.get_connection_url(),
-            "username": username,
-            "password": password,
-        }
-
-
-@pytest_asyncio.fixture(scope="session")
-async def neo4j_driver(neo4j_container):
-    driver = AsyncGraphDatabase.driver(
-        neo4j_container["uri"],
-        auth=(neo4j_container["username"], neo4j_container["password"]),
-    )
-    yield driver
-    await driver.close()
-
-
-@pytest_asyncio.fixture
-async def neo4j_semantic_storage(neo4j_driver):
-    storage = Neo4jSemanticStorage(neo4j_driver)
-    await storage.startup()
-    await storage.delete_all()
-    yield storage
-    await storage.delete_all()
-    await storage.cleanup()
 
 
 @pytest.fixture(
     params=[
         pytest.param("pgvector_semantic_storage", marks=pytest.mark.integration),
-        pytest.param("neo4j_semantic_storage", marks=pytest.mark.integration),
+        pytest.param("falkordb_semantic_storage", marks=pytest.mark.integration),
         "in_memory_semantic_storage",
     ],
+
 )
 def semantic_storage(request):
     return request.getfixturevalue(request.param)
@@ -459,3 +441,73 @@ def episode_storage(
             return count_cache_episode_storage
 
     pytest.fail("Unknown episode storage type")
+
+
+@pytest.fixture(scope="session")
+def falkordb_container():
+    if os.environ.get("FALKORDB_HOST"):
+        yield None
+        return
+
+    if not is_docker_available():
+        pytest.skip("Docker is not available")
+    
+    with DockerContainer("falkordb/falkordb:latest").with_exposed_ports(6379) as container:
+        yield container
+
+
+@pytest.fixture(scope="session")
+def falkordb_config(falkordb_container):
+    host = os.environ.get("FALKORDB_HOST")
+    if host:
+        return {
+            "host": host,
+            "port": int(os.environ.get("FALKORDB_PORT", 6379)),
+            "password": os.environ.get("FALKORDB_PASSWORD", ""),
+        }
+    
+    return {
+        "host": falkordb_container.get_container_host_ip(),
+        "port": int(falkordb_container.get_exposed_port(6379)),
+        "password": ""
+    }
+
+
+@pytest_asyncio.fixture
+async def falkordb_vector_graph_store(falkordb_config):
+    from pydantic import SecretStr
+    from uuid import uuid4
+    
+    params = FalkorDBVectorGraphStoreParams(
+        host=falkordb_config["host"],
+        port=falkordb_config["port"],
+        password=falkordb_config["password"],
+        graph_name=f"test_graph_{uuid4().hex}",
+    )
+    store = FalkorDBVectorGraphStore(params)
+    await store.validate_connection()
+    yield store
+    await store.delete_all_data()
+    await store.close()
+
+
+@pytest_asyncio.fixture
+async def falkordb_semantic_storage(falkordb_vector_graph_store):
+    storage = FalkorDBSemanticStorage(falkordb_vector_graph_store)
+    await storage.startup()
+    yield storage
+    await storage.delete_all()
+    await storage.cleanup()
+
+
+@pytest_asyncio.fixture
+async def falkordb_client(falkordb_config):
+    from falkordb import AsyncFalkorDB
+    client = AsyncFalkorDB(
+        host=falkordb_config["host"],
+        port=falkordb_config["port"],
+        password=falkordb_config["password"] or None
+    )
+    yield client
+    await client.close()
+

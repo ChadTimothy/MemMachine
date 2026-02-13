@@ -61,6 +61,8 @@ class SemanticStorage(ABC):
         value: str,
         tag: str,
         embedding: InstanceOf[np.ndarray],
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> FeatureIdT:
         """Add a new feature to the user."""
@@ -139,6 +141,8 @@ class SemanticStorage(ABC):
         set_ids: list[SetIdT] | None = None,
         limit: int | None = None,
         is_ingested: bool | None = None,
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
     ) -> list[EpisodeIdT]:
         """Retrieve history messages with optional ingestion status."""
         raise NotImplementedError
@@ -149,12 +153,20 @@ class SemanticStorage(ABC):
         *,
         set_ids: list[SetIdT] | None = None,
         is_ingested: bool | None = None,
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
     ) -> int:
         """Return the count of history messages."""
         raise NotImplementedError
 
     @abstractmethod
-    async def add_history_to_set(self, set_id: SetIdT, history_id: EpisodeIdT) -> None:
+    async def add_history_to_set(
+        self,
+        set_id: SetIdT,
+        history_id: EpisodeIdT,
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
+    ) -> None:
         """Attach a history id to a feature set."""
         raise NotImplementedError
 
@@ -172,6 +184,8 @@ class SemanticStorage(ABC):
         *,
         set_id: SetIdT,
         history_ids: list[EpisodeIdT],
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
     ) -> None:
         """Mark the provided history messages as ingested."""
         raise NotImplementedError
@@ -182,8 +196,10 @@ class SemanticStorage(ABC):
         *,
         min_uningested_messages: int | None = None,
         older_than: datetime | None = None,
-    ) -> list[SetIdT]:
-        """Return all set id's that match the specified filters."""
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
+    ) -> list[tuple[SetIdT, str, str]]:
+        """Return all (set_id, workspace_id, observer_peer_id) that match the specified filters."""
         raise NotImplementedError
 
     @abstractmethod

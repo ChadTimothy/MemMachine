@@ -15,6 +15,7 @@ from sqlalchemy import (
     ColumnElement,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     String,
@@ -64,8 +65,11 @@ from memmachine.semantic_memory.storage.storage_base import (
 logger = logging.getLogger(__name__)
 
 
+from memmachine.common.postgresql.models import Base as CoreBase
+
 class BaseSemanticStorage(DeclarativeBase):
     """Declarative base for semantic memory SQLAlchemy models."""
+    metadata = CoreBase.metadata
 
 
 citation_association_table = Table(
@@ -93,6 +97,10 @@ class Feature(BaseSemanticStorage):
 
     # Feature data
     set_id = mapped_column(String, nullable=False, index=True)
+    workspace_id = mapped_column(String(255), nullable=False, server_default="ws_legacy")
+    observer_peer_id = mapped_column(
+        String(255), nullable=False, server_default="default"
+    )
     semantic_category_id = mapped_column(String, nullable=False)
     tag_id = mapped_column(String, nullable=False)
     feature = mapped_column(String, nullable=False)
@@ -120,6 +128,10 @@ class Feature(BaseSemanticStorage):
 
     __table_args__ = (
         Index("idx_feature_set_id", "set_id"),
+        Index("idx_feature_workspace", "workspace_id"),
+        Index("idx_feature_observer", "workspace_id", "observer_peer_id"),
+        Index("idx_feature_set", "workspace_id", "set_id"),
+        ForeignKeyConstraint(["workspace_id"], ["workspaces.workspace_id"], name="fk_feature_workspace"),
         Index("idx_feature_set_id_semantic_category", "set_id", "semantic_category_id"),
         Index(
             "idx_feature_set_semantic_category_tag",
@@ -164,11 +176,18 @@ class SetIngestedHistory(BaseSemanticStorage):
         String,
         primary_key=True,
     )
+    workspace_id = mapped_column(String, primary_key=True, server_default="ws_legacy")
+    observer_peer_id = mapped_column(String, primary_key=True, server_default="default")
     created_at = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
     )
     ingested = mapped_column(Boolean, default=False, nullable=False)
+
+    __table_args__ = (
+        ForeignKeyConstraint(["workspace_id"], ["workspaces.workspace_id"], name="fk_set_ingested_workspace"),
+        ForeignKeyConstraint(["workspace_id", "observer_peer_id"], ["peers.workspace_id", "peers.peer_id"], name="fk_set_ingested_observer"),
+    )
 
 
 async def apply_alembic_migrations(engine: AsyncEngine) -> None:
@@ -235,6 +254,8 @@ class SqlAlchemyPgVectorSemanticStorage(SemanticStorage):
         value: str,
         tag: str,
         embedding: InstanceOf[np.ndarray],
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> FeatureIdT:
         stmt = (
@@ -246,6 +267,8 @@ class SqlAlchemyPgVectorSemanticStorage(SemanticStorage):
                 feature=feature,
                 value=value,
                 embedding=embedding,
+                workspace_id=workspace_id or "ws_legacy",
+                observer_peer_id=observer_peer_id or "default",
                 json_metadata=metadata,
             )
             .returning(Feature.id)
@@ -422,6 +445,8 @@ class SqlAlchemyPgVectorSemanticStorage(SemanticStorage):
         set_ids: list[str] | None = None,
         limit: int | None = None,
         is_ingested: bool | None = None,
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
     ) -> list[EpisodeIdT]:
         stmt = select(SetIngestedHistory.history_id).order_by(
             SetIngestedHistory.history_id.asc(),
@@ -432,6 +457,8 @@ class SqlAlchemyPgVectorSemanticStorage(SemanticStorage):
             set_ids=set_ids,
             is_ingested=is_ingested,
             limit=limit,
+            workspace_id=workspace_id,
+            observer_peer_id=observer_peer_id,
         )
 
         async with self._create_session() as session:
@@ -445,6 +472,8 @@ class SqlAlchemyPgVectorSemanticStorage(SemanticStorage):
         *,
         set_ids: list[str] | None = None,
         is_ingested: bool | None = None,
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
     ) -> int:
         stmt = select(func.count(SetIngestedHistory.history_id))
 
@@ -452,6 +481,8 @@ class SqlAlchemyPgVectorSemanticStorage(SemanticStorage):
             stmt,
             set_ids=set_ids,
             is_ingested=is_ingested,
+            workspace_id=workspace_id,
+            observer_peer_id=observer_peer_id,
         )
 
         async with self._create_session() as session:
@@ -464,6 +495,8 @@ class SqlAlchemyPgVectorSemanticStorage(SemanticStorage):
         self,
         set_id: str,
         history_ids: list[EpisodeIdT],
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
     ) -> None:
         if len(history_ids) == 0:
             raise ValueError("No ids provided")
@@ -472,6 +505,8 @@ class SqlAlchemyPgVectorSemanticStorage(SemanticStorage):
             update(SetIngestedHistory)
             .where(SetIngestedHistory.set_id == set_id)
             .where(SetIngestedHistory.history_id.in_(history_ids))
+            .where(SetIngestedHistory.workspace_id == (workspace_id or "ws_legacy"))
+            .where(SetIngestedHistory.observer_peer_id == (observer_peer_id or "default"))
             .values(ingested=True)
         )
 
@@ -483,8 +518,15 @@ class SqlAlchemyPgVectorSemanticStorage(SemanticStorage):
         self,
         set_id: str,
         history_id: EpisodeIdT,
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
     ) -> None:
-        stmt = insert(SetIngestedHistory).values(set_id=set_id, history_id=history_id)
+        stmt = insert(SetIngestedHistory).values(
+            set_id=set_id, 
+            history_id=history_id,
+            workspace_id=workspace_id or "ws_legacy",
+            observer_peer_id=observer_peer_id or "default"
+        )
 
         async with self._create_session() as session:
             await session.execute(stmt)
@@ -521,11 +563,17 @@ class SqlAlchemyPgVectorSemanticStorage(SemanticStorage):
         set_ids: list[str] | None = None,
         is_ingested: bool | None = None,
         limit: int | None = None,
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
     ) -> Select:
         if set_ids is not None and len(set_ids) > 0:
             stmt = stmt.where(SetIngestedHistory.set_id.in_(set_ids))
         if is_ingested is not None:
             stmt = stmt.where(SetIngestedHistory.ingested == is_ingested)
+        if workspace_id:
+            stmt = stmt.where(SetIngestedHistory.workspace_id == workspace_id)
+        if observer_peer_id:
+            stmt = stmt.where(SetIngestedHistory.observer_peer_id == observer_peer_id)
         if limit is not None:
             stmt = stmt.limit(limit)
 
@@ -687,6 +735,8 @@ class SqlAlchemyPgVectorSemanticStorage(SemanticStorage):
             "value": table.value,
             "created_at": table.created_at,
             "updated_at": table.updated_at,
+            "workspace_id": table.workspace_id,
+            "observer_peer_id": table.observer_peer_id,
         }
         if normalized in field_mapping:
             return field_mapping[normalized], False
@@ -724,8 +774,14 @@ class SqlAlchemyPgVectorSemanticStorage(SemanticStorage):
         *,
         min_uningested_messages: int | None = None,
         older_than: AwareDatetime | None = None,
-    ) -> list[SetIdT]:
-        stmt = select(SetIngestedHistory.set_id).distinct()
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
+    ) -> list[tuple[SetIdT, str, str]]:
+        stmt = select(
+            SetIngestedHistory.set_id, 
+            SetIngestedHistory.workspace_id, 
+            SetIngestedHistory.observer_peer_id
+        ).distinct()
 
         conditions = []
 
@@ -758,9 +814,9 @@ class SqlAlchemyPgVectorSemanticStorage(SemanticStorage):
 
         async with self._create_session() as session:
             result = await session.execute(stmt)
-            set_ids = result.scalars().all()
+            res = result.all()
 
-        return TypeAdapter(list[SetIdT]).validate_python(set_ids)
+        return [(SetIdT(row[0]), row[1], row[2]) for row in res]
 
     async def get_set_ids_starts_with(self, prefix: str) -> list[SetIdT]:
         stmt = union(

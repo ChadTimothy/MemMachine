@@ -317,15 +317,7 @@ class ConfigService:
         # Get database status - databases are always ready if they exist
         # (they fail hard at startup if unavailable)
         db_manager = resource_manager.database_manager
-        databases.extend(
-            ResourceInfo(
-                name=name,
-                provider="neo4j",
-                status=ResourceStatus.READY,
-                error=None,
-            )
-            for name in db_manager.conf.neo4j_confs
-        )
+
         databases.extend(
             ResourceInfo(
                 name=name,

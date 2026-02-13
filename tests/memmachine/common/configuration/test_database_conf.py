@@ -4,20 +4,14 @@ from pydantic import SecretStr
 
 from memmachine.common.configuration.database_conf import (
     DatabasesConf,
-    Neo4jConf,
+
     SqlAlchemyConf,
     SupportedDB,
 )
 
 
 def test_parse_supported_db_enums():
-    assert SupportedDB.from_provider("neo4j") == SupportedDB.NEO4J
-    assert SupportedDB.from_provider("postgres") == SupportedDB.POSTGRES
-    assert SupportedDB.from_provider("sqlite") == SupportedDB.SQLITE
 
-    neo4j_db = SupportedDB.NEO4J
-    assert neo4j_db.is_neo4j
-    assert neo4j_db.conf_cls == Neo4jConf
 
     pg_db = SupportedDB.POSTGRES
     assert not pg_db.is_neo4j
@@ -55,15 +49,7 @@ def test_invalid_provider_raises():
 def db_conf_dict() -> dict:
     return {
         "databases": {
-            "my_neo4j": {
-                "provider": "neo4j",
-                "config": {
-                    "host": "localhost",
-                    "port": 7687,
-                    "user": "neo4j",
-                    "password": "secret",
-                },
-            },
+
             "main_postgres": {
                 "provider": "postgres",
                 "config": {
@@ -86,20 +72,15 @@ def db_conf_dict() -> dict:
 
 @pytest.fixture(autouse=True)
 def clear_env(monkeypatch):
-    for var in ["MY_NEO4J_PASSWORD", "MY_DB_PASSWORD"]:
+    for var in ["MY_DB_PASSWORD"]:
+
         monkeypatch.delenv(var, raising=False)
 
 
 def test_parse_valid_storage_dict(db_conf_dict):
     storage_conf = DatabasesConf.parse(db_conf_dict)
 
-    # Neo4j check
-    neo_conf = storage_conf.neo4j_confs["my_neo4j"]
-    assert isinstance(neo_conf, Neo4jConf)
-    assert neo_conf.host == "localhost"
-    assert neo_conf.port == 7687
-    assert neo_conf.user == "neo4j"
-    assert neo_conf.password == SecretStr("secret")
+
 
     # Postgres check
     pg_conf = storage_conf.relational_db_confs["main_postgres"]
@@ -134,20 +115,15 @@ def test_read_db_password_from_env(monkeypatch, db_conf_dict):
     assert pg_conf.password == SecretStr("env-db-password")
 
 
-def test_read_neo4j_password_from_env(monkeypatch, db_conf_dict):
-    monkeypatch.setenv("MY_NEO4J_PASSWORD", "env-neo4j-password")
-    db_conf_dict["databases"]["my_neo4j"]["config"]["password"] = "${MY_NEO4J_PASSWORD}"
-    storage_conf = DatabasesConf.parse(db_conf_dict)
 
-    neo_conf = storage_conf.neo4j_confs["my_neo4j"]
-    assert neo_conf.password == SecretStr("env-neo4j-password")
 
 
 def test_parse_unknown_provider_raises():
     input_dict = {
         "databases": {"bad_storage": {"provider": "unknown_db", "host": "localhost"}},
     }
-    message = "Supported providers are: neo4j, postgres, sqlite"
+    message = "Supported providers are: falkordb, postgres, sqlite"
+
     with pytest.raises(ValueError, match=message):
         DatabasesConf.parse(input_dict)
 
@@ -166,16 +142,4 @@ def test_serialize_deserialize_database_conf(db_conf_dict):
     assert conf == conf_cp
 
 
-def test_neo4j_uri():
-    conf = Neo4jConf(uri="bolt://localhost:1234")
-    assert conf.get_uri() == "bolt://localhost:1234"
 
-
-def test_neo4j_uri_with_host_and_port():
-    conf = Neo4jConf(host="neo4j", port=4321)
-    assert conf.get_uri() == "bolt://neo4j:4321"
-
-
-def test_neo4j_uri_with_special_host():
-    conf = Neo4jConf(host="neo4j+s://xyz", port=3456)
-    assert conf.get_uri() == "neo4j+s://xyz"

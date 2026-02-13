@@ -119,6 +119,8 @@ class Memory:
         client: MemMachineClient,
         org_id: str,
         project_id: str,
+        workspace_id: str | None = None,
+        peer_id: str | None = None,
         metadata: dict[str, str] | None = None,
         **kwargs: dict[str, Any],
     ) -> None:
@@ -147,6 +149,8 @@ class Memory:
 
         self.__org_id = org_id
         self.__project_id = project_id
+        self.__workspace_id = workspace_id
+        self.__peer_id = peer_id
 
         # Store metadata dictionary
         self.__metadata = metadata.copy() if metadata else {}
@@ -172,6 +176,16 @@ class Memory:
 
         """
         return self.__project_id
+
+    @property
+    def workspace_id(self) -> str | None:
+        """Get the workspace_id (read-only)."""
+        return self.__workspace_id or self.client.workspace_id
+
+    @property
+    def peer_id(self) -> str | None:
+        """Get the peer_id (read-only)."""
+        return self.__peer_id or self.client.peer_id
 
     @property
     def metadata(self) -> dict[str, str]:
@@ -331,6 +345,8 @@ class Memory:
                 f"{self.client.base_url}/api/v2/memories",
                 json=v2_data,
                 timeout=timeout,
+                workspace_id=self.workspace_id,
+                peer_id=self.peer_id,
             )
             response.raise_for_status()
             response_data = response.json()
@@ -433,6 +449,8 @@ class Memory:
                 f"{self.client.base_url}/api/v2/memories/search",
                 json=v2_search_data,
                 timeout=timeout,
+                workspace_id=self.workspace_id,
+                peer_id=self.peer_id,
             )
             response.raise_for_status()
             response_data = response.json()
@@ -497,6 +515,8 @@ class Memory:
                 f"{self.client.base_url}/api/v2/memories/list",
                 json=v2_list_data,
                 timeout=timeout,
+                workspace_id=self.workspace_id,
+                peer_id=self.peer_id,
             )
             response.raise_for_status()
             response_data = response.json()

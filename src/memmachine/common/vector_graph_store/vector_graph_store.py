@@ -280,6 +280,28 @@ class VectorGraphStore(ABC):
         raise NotImplementedError
 
     @abstractmethod
+    async def update_node_properties(
+        self,
+        *,
+        collection: str,
+        node_uid: str,
+        properties: dict[str, Any],
+    ) -> None:
+        """
+        Update properties of a node.
+
+        Args:
+            collection (str):
+                Name of the collection containing the node.
+            node_uid (str):
+                UID of the node to update.
+            properties (dict[str, Any]):
+                Dictionary of properties to update.
+
+        """
+        raise NotImplementedError
+
+    @abstractmethod
     async def delete_all_data(self) -> None:
         """Delete all data from the vector graph store."""
         raise NotImplementedError

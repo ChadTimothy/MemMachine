@@ -76,6 +76,13 @@ class EpisodicMemoryParams(BaseModel):
         default=True,
         description="Whether the episodic memory is enabled",
     )
+    secondary_long_term_memory: InstanceOf[LongTermMemory] | None = Field(
+        default=None,
+        description="Optional secondary long-term memory for write amplification (e.g. for the observed peer)",
+    )
+    workspace_id: str = Field("ws_legacy", description="Workspace identifier")
+    observer_peer_id: str = Field("default", description="Observer peer identifier")
+    observed_peer_id: str = Field("default", description="Observed peer identifier")
 
     @model_validator(mode="after")
     def validate_memory_params(self) -> "EpisodicMemoryParams":
@@ -117,6 +124,13 @@ class EpisodicMemory:
 
         self._short_term_memory: ShortTermMemory | None = params.short_term_memory
         self._long_term_memory: LongTermMemory | None = params.long_term_memory
+        self._secondary_long_term_memory: LongTermMemory | None = (
+            params.secondary_long_term_memory
+        )
+
+        self._workspace_id = params.workspace_id
+        self._observer_peer_id = params.observer_peer_id
+        self._observed_peer_id = params.observed_peer_id
 
         self._enabled = params.enabled
         if not self._enabled:
@@ -230,6 +244,8 @@ class EpisodicMemory:
             tasks.append(self._short_term_memory.add_episodes(episodes))
         if self._long_term_memory:
             tasks.append(self._long_term_memory.add_episodes(episodes))
+        if self._secondary_long_term_memory:
+            tasks.append(self._secondary_long_term_memory.add_episodes(episodes))
         await asyncio.gather(
             *tasks,
         )
@@ -253,6 +269,8 @@ class EpisodicMemory:
             tasks.append(self._short_term_memory.close())
         if self._long_term_memory:
             tasks.append(self._long_term_memory.close())
+        if self._secondary_long_term_memory:
+            tasks.append(self._secondary_long_term_memory.close())
         await asyncio.gather(*tasks)
 
     async def delete_episodes(self, uids: Iterable[str]) -> None:
@@ -271,6 +289,10 @@ class EpisodicMemory:
             delete_episodes_coroutines.append(
                 self._long_term_memory.delete_episodes(uids)
             )
+        if self._secondary_long_term_memory:
+            delete_episodes_coroutines.append(
+                self._secondary_long_term_memory.delete_episodes(uids)
+            )
         await asyncio.gather(*delete_episodes_coroutines)
 
     async def delete_session_episodes(self) -> None:
@@ -282,6 +304,8 @@ class EpisodicMemory:
             tasks.append(self._short_term_memory.clear_memory())
         if self._long_term_memory:
             tasks.append(self._long_term_memory.delete_matching_episodes())
+        if self._secondary_long_term_memory:
+            tasks.append(self._secondary_long_term_memory.delete_matching_episodes())
         await asyncio.gather(*tasks)
 
     class QueryResponse(BaseModel):

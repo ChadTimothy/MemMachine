@@ -11,7 +11,7 @@ from typing import Protocol, runtime_checkable
 from pydantic import BaseModel, JsonValue
 
 from memmachine.common.episode_store import Episode, EpisodeIdT
-from memmachine.common.filter.filter_parser import FilterExpr
+from memmachine.common.filter.filter_parser import And, Comparison, FilterExpr
 from memmachine.semantic_memory.config_store.config_store import (
     SemanticConfigStorage as ESemanticConfigStorage,
 )
@@ -83,6 +83,12 @@ class SemanticSessionManager:
         @property
         def project_id(self) -> str: ...
 
+        @property
+        def workspace_id(self) -> str: ...
+
+        @property
+        def peer_id(self) -> str: ...
+
     class SetType(Enum):
         """Default set_id prefixes used by `SemanticSessionManager`."""
 
@@ -119,7 +125,12 @@ class SemanticSessionManager:
             session_data=session_data,
             metadata=episode_metadata,
         )
-        await self._semantic_service.add_message_to_sets(episode.uid, list(set_ids))
+        await self._semantic_service.add_message_to_sets(
+            episode.uid,
+            list(set_ids),
+            workspace_id=session_data.workspace_id,
+            observer_peer_id=session_data.peer_id,
+        )
 
     @staticmethod
     def _assert_session_data_implements_protocol(session_data: SessionData) -> None:
@@ -188,6 +199,14 @@ class SemanticSessionManager:
             metadata=set_metadata,
         )
 
+        if session_data.workspace_id:
+            ws_filter = Comparison(field="workspace_id", op="=", value=session_data.workspace_id)
+            search_filter = And(left=ws_filter, right=search_filter) if search_filter else ws_filter
+
+        if session_data.peer_id:
+            peer_filter = Comparison(field="observer_peer_id", op="=", value=session_data.peer_id)
+            search_filter = And(left=peer_filter, right=search_filter) if search_filter else peer_filter
+
         return await self._semantic_service.search(
             set_ids=list(set_ids),
             query=message,
@@ -212,11 +231,14 @@ class SemanticSessionManager:
 
         return await self._semantic_service.number_of_uningested(
             set_ids=list(set_ids),
+            workspace_id=session_data.workspace_id,
+            observer_peer_id=session_data.peer_id,
         )
 
     async def add_feature(
         self,
         *,
+        session_data: SessionData | None = None,
         set_id: SetIdT,
         feature_metadata: dict[str, JsonValue] | None = None,
         category_name: str,
@@ -237,6 +259,8 @@ class SemanticSessionManager:
             feature=feature,
             value=value,
             tag=tag,
+            workspace_id=session_data.workspace_id if session_data else None,
+            observer_peer_id=session_data.peer_id if session_data else None,
             metadata=metadata,
             citations=citations,
         )
@@ -290,6 +314,14 @@ class SemanticSessionManager:
             metadata=set_metadata,
         )
 
+        if session_data.workspace_id:
+            ws_filter = Comparison(field="workspace_id", op="=", value=session_data.workspace_id)
+            search_filter = And(left=ws_filter, right=search_filter) if search_filter else ws_filter
+
+        if session_data.peer_id:
+            peer_filter = Comparison(field="observer_peer_id", op="=", value=session_data.peer_id)
+            search_filter = And(left=peer_filter, right=search_filter) if search_filter else peer_filter
+
         return await self._semantic_service.get_set_features(
             set_ids=list(set_ids),
             filter_expr=search_filter,
@@ -311,6 +343,14 @@ class SemanticSessionManager:
             session_data=session_data,
             metadata=set_metadata,
         )
+
+        if session_data.workspace_id:
+            ws_filter = Comparison(field="workspace_id", op="=", value=session_data.workspace_id)
+            property_filter = And(left=ws_filter, right=property_filter) if property_filter else ws_filter
+
+        if session_data.peer_id:
+            peer_filter = Comparison(field="observer_peer_id", op="=", value=session_data.peer_id)
+            property_filter = And(left=peer_filter, right=property_filter) if property_filter else peer_filter
 
         await self._semantic_service.delete_feature_set(
             set_ids=list(set_ids),

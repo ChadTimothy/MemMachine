@@ -12,8 +12,11 @@ from pydantic import (
 )
 from sqlalchemy import (
     JSON,
+    Boolean,
+    Computed,
     DateTime,
     Delete,
+    ForeignKeyConstraint,
     Index,
     Integer,
     String,
@@ -53,8 +56,11 @@ from memmachine.common.filter.filter_parser import (
 from memmachine.common.filter.sql_filter_util import parse_sql_filter
 
 
+from memmachine.common.postgresql.models import Base as CoreBase
+
 class BaseEpisodeStore(DeclarativeBase):
     """Base class for SQLAlchemy Episode store."""
+    metadata = CoreBase.metadata
 
 
 JSON_AUTO = JSON().with_variant(JSONB, "postgresql")
@@ -78,6 +84,20 @@ class Episode(BaseEpisodeStore):
     episode_type = mapped_column(
         SAEnum(EpisodeType, name="episode_type"),
         default=EpisodeType.MESSAGE,
+    )
+
+    workspace_id = mapped_column(String, nullable=False, server_default="ws_legacy")
+    session_id = mapped_column(String, nullable=False, server_default="s_legacy")
+    observer_peer_id = mapped_column(
+        String, nullable=False, server_default="default"
+    )
+    observed_peer_id = mapped_column(
+        String, nullable=False, server_default="default"
+    )
+    is_self_observation = mapped_column(
+        Boolean,
+        Computed("observer_peer_id = observed_peer_id", persisted=True),
+        nullable=False,
     )
 
     json_metadata = mapped_column(
@@ -104,6 +124,14 @@ class Episode(BaseEpisodeStore):
             "producer_role",
             "produced_for_id",
         ),
+        Index("idx_episodestore_workspace", "workspace_id"),
+        Index("idx_episodestore_session", "workspace_id", "session_id"),
+        Index("idx_episodestore_observer", "workspace_id", "observer_peer_id"),
+        Index("idx_episodestore_observed", "workspace_id", "observed_peer_id"),
+        ForeignKeyConstraint(["workspace_id"], ["workspaces.workspace_id"], name="fk_episodestore_workspace"),
+        ForeignKeyConstraint(["workspace_id", "session_id"], ["sessions.workspace_id", "sessions.session_id"], name="fk_episodestore_session"),
+        ForeignKeyConstraint(["workspace_id", "observer_peer_id"], ["peers.workspace_id", "peers.peer_id"], name="fk_episodestore_observer"),
+        ForeignKeyConstraint(["workspace_id", "observed_peer_id"], ["peers.workspace_id", "peers.peer_id"], name="fk_episodestore_observed"),
     )
 
     def to_typed_model(self) -> EpisodeE:
@@ -122,6 +150,11 @@ class Episode(BaseEpisodeStore):
             episode_type=self.episode_type,
             created_at=created_at,
             metadata=self.json_metadata or None,
+            workspace_id=self.workspace_id,
+            session_id=self.session_id,
+            observer_peer_id=self.observer_peer_id,
+            observed_peer_id=self.observed_peer_id,
+            is_self_observation=self.is_self_observation,
         )
 
 
@@ -158,6 +191,11 @@ class SqlAlchemyEpisodeStore(EpisodeStorage):
         self,
         session_key: str,
         episodes: list[EpisodeEntry],
+        *,
+        workspace_id: str | None = None,
+        session_id: str | None = None,
+        observer_peer_id: str | None = None,
+        observed_peer_id: str | None = None,
     ) -> list[EpisodeE]:
         if not episodes:
             return []
@@ -182,6 +220,15 @@ class SqlAlchemyEpisodeStore(EpisodeStorage):
 
             if entry.created_at is not None:
                 entry_values["created_at"] = entry.created_at
+
+            if workspace_id is not None:
+                entry_values["workspace_id"] = workspace_id
+            if session_id is not None:
+                entry_values["session_id"] = session_id
+            if observer_peer_id is not None:
+                entry_values["observer_peer_id"] = observer_peer_id
+            if observed_peer_id is not None:
+                entry_values["observed_peer_id"] = observed_peer_id
 
             values_to_insert.append(entry_values)
 
@@ -320,6 +367,9 @@ class SqlAlchemyEpisodeStore(EpisodeStorage):
             "episode_type": Episode.episode_type,
             "content": Episode.content,
             "created_at": Episode.created_at,
+            "workspace_id": Episode.workspace_id,
+            "observer_peer_id": Episode.observer_peer_id,
+            "observed_peer_id": Episode.observed_peer_id,
         }
 
         if normalized in field_mapping:
