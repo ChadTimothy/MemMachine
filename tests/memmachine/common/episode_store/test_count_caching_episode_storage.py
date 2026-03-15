@@ -61,7 +61,11 @@ async def test_mutations_invalidate_cache(wrapped_store):
     updated = await storage.get_episode_messages_count(filter_expr=session_filter)
     assert updated == 2
     assert wrapped_store.get_episode_messages_count.await_count == 1
-    wrapped_store.add_episodes.assert_awaited_once_with("abc", [entry])
+    wrapped_store.add_episodes.assert_awaited_once_with(
+        "abc", [entry],
+        workspace_id=None, session_id=None,
+        observer_peer_id=None, observed_peer_id=None,
+    )
 
 
 @pytest.mark.asyncio

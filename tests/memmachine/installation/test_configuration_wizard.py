@@ -65,8 +65,6 @@ def test_configuration_with_prompt(mock_input, conf_args):
 
 
 
-
-
 @patch("builtins.input")
 def test_configuration_wizard_aws_provider(mock_input, conf_args):
     conf_args.prompt = True
@@ -179,6 +177,3 @@ def test_reranker_config(conf_args):
     assert len(rerankers_conf.rrf_hybrid) == 1
     assert len(rerankers_conf.amazon_bedrock) == 0
     assert len(rerankers_conf.cross_encoder) == 0
-
-
-

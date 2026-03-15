@@ -369,7 +369,6 @@ async def test_generate_response_fail_after_max_retries(
 
 
 @pytest.mark.asyncio
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "exception",
     [

@@ -25,9 +25,6 @@ def _features_to_llm_format(
     structured_features: dict[str, dict[str, str]] = {}
 
     for feature in features:
-        if feature.tag not in structured_features:
-            structured_features[feature.tag] = {}
-
         structured_features.setdefault(feature.tag, {})[feature.feature_name] = (
             feature.value
         )

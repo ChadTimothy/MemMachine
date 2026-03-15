@@ -18,6 +18,11 @@ def _expr(spec: str | None) -> FilterExpr | None:
     return parse_filter(spec) if spec else None
 
 
+def _extract_set_ids(results: list) -> list[str]:
+    """Extract just set_id strings from get_history_set_ids() tuple results."""
+    return [r[0] if isinstance(r, tuple) else r for r in results]
+
+
 async def _add_episode(
     episode_storage: EpisodeStorage,
     *,
@@ -657,14 +662,14 @@ async def test_delete_history_set_removes_target_set(
     await semantic_storage.add_history_to_set(set_id="beta", history_id=h1_id)
     await semantic_storage.add_history_to_set(set_id="beta", history_id=h2_id)
 
-    assert set(await semantic_storage.get_history_set_ids()) == {"alpha", "beta"}
+    assert set(_extract_set_ids(await semantic_storage.get_history_set_ids())) == {"alpha", "beta"}
 
     await semantic_storage.delete_history_set(set_ids=["alpha"])
 
     assert await semantic_storage.get_history_messages(set_ids=["alpha"]) == []
     remaining = await semantic_storage.get_history_messages(set_ids=["beta"])
     assert set(map(str, remaining)) == {str(h1_id), str(h2_id)}
-    assert set(await semantic_storage.get_history_set_ids()) == {"beta"}
+    assert set(_extract_set_ids(await semantic_storage.get_history_set_ids())) == {"beta"}
 
 
 @pytest.mark.asyncio
@@ -695,7 +700,7 @@ async def test_delete_history_set_handles_multiple_ids(
     await semantic_storage.delete_history_set(set_ids=["alpha", "beta", "missing"])
 
     assert await semantic_storage.get_history_messages_count(set_ids=None) == 2
-    assert set(map(str, await semantic_storage.get_history_set_ids())) == {
+    assert set(_extract_set_ids(await semantic_storage.get_history_set_ids())) == {
         "gamma",
         "delta",
     }
@@ -995,7 +1000,7 @@ async def test_get_set_ids(
         history_id="fake_c",
     )
 
-    set_ids = await semantic_storage.get_history_set_ids()
+    set_ids = _extract_set_ids(await semantic_storage.get_history_set_ids())
     set_ids.sort()
 
     assert set_ids == ["user_a", "user_b", "user_c"]
@@ -1035,22 +1040,22 @@ async def test_get_set_ids_with_min_uningested(
         history_ids=["fake_c"],
     )
 
-    set_ids = await semantic_storage.get_history_set_ids(
+    set_ids = _extract_set_ids(await semantic_storage.get_history_set_ids(
         min_uningested_messages=0,
-    )
+    ))
     set_ids.sort()
 
     assert set_ids == ["user_a", "user_b", "user_c"]
 
-    set_ids = await semantic_storage.get_history_set_ids(
+    set_ids = _extract_set_ids(await semantic_storage.get_history_set_ids(
         min_uningested_messages=1,
-    )
+    ))
     set_ids.sort()
     assert set_ids == ["user_a", "user_c"]
 
-    set_ids = await semantic_storage.get_history_set_ids(
+    set_ids = _extract_set_ids(await semantic_storage.get_history_set_ids(
         min_uningested_messages=2,
-    )
+    ))
     assert set_ids == ["user_c"]
 
 
@@ -1075,11 +1080,11 @@ async def test_get_set_ids_with_older_than(
         history_id=recent_history_id,
     )
 
-    set_ids = set(
+    set_ids = set(_extract_set_ids(
         await semantic_storage.get_history_set_ids(
             older_than=cutoff,
         )
-    )
+    ))
 
     assert set_ids == {"old_user"}
 
@@ -1088,11 +1093,11 @@ async def test_get_set_ids_with_older_than(
         history_ids=[early_history_id],
     )
 
-    set_ids_after_ingest = set(
+    set_ids_after_ingest = set(_extract_set_ids(
         await semantic_storage.get_history_set_ids(
             older_than=cutoff,
         )
-    )
+    ))
 
     assert set_ids_after_ingest == set()
 
@@ -1127,12 +1132,12 @@ async def test_get_set_ids_with_older_than_and_min_uningested(
         history_id=fresh_history_id,
     )
 
-    set_ids = set(
+    set_ids = set(_extract_set_ids(
         await semantic_storage.get_history_set_ids(
             min_uningested_messages=2,
             older_than=cutoff,
         )
-    )
+    ))
 
     assert set_ids == {"old_user", "busy_user"}
 
@@ -1141,10 +1146,10 @@ async def test_get_set_ids_with_older_than_and_min_uningested(
         history_ids=[early_history_id],
     )
 
-    set_ids = await semantic_storage.get_history_set_ids(
+    set_ids = _extract_set_ids(await semantic_storage.get_history_set_ids(
         min_uningested_messages=2,
         older_than=cutoff,
-    )
+    ))
 
     assert set_ids == ["busy_user"]
 

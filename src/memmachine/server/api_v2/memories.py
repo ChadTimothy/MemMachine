@@ -115,13 +115,6 @@ async def add_memory(
     caller_peer_id = getattr(request.state, "peer_id", "unknown_peer")
     producer_id = spec.peer_id or caller_peer_id
 
-    # Construct AddMemoriesSpec
-    # Note: spec.session_id maps to 'project_id' in legacy terms inside MemMachine for now, 
-    # but we should use the new AddMemoriesSpec fields if available.
-    # The common.api.spec.AddMemoriesSpec has org_id, project_id.
-    # We map workspace_id -> org_id, session_id -> project_id (if present).
-    # This is the "bridge" logic until MemMachine internals are fully refactored.
-    
     session_id = spec.session_id or "default_session"
     
     internal_spec = AddMemoriesSpec(
@@ -174,21 +167,7 @@ async def search_memory(
 
     caller_peer_id = getattr(request.state, "peer_id", None)
 
-    # Construct SearchMemoriesSpec
-    # Map workspace_id -> org_id, session_ids -> project_id (legacy uses single param 'project_id' usually, 
-    # but newer spec might support list. The spec definition shows 'project_id: str'.
-    # If session_ids is a list, we might need to iterate or if the backend supports list.
-    # Looking at mcp.py, it passes project_id (str).
-    # If SessionManager supports multiple sessions, that's good. 
-    # But currently legacy MemMachine core might expect single project_id.
-    # We will use the first session_id if provided, or leave empty to search all in workspace (if supported).
-    # Actually, workspace search might require iterating all sessions if not indexed by workspace.
-    # However, FalkorDB is workspace-isolated so semantic search works across workspace.
-    # Episodic is usually session-scoped.
-    
-    # We'll map session_ids[0] to project_id for now if list provided.
-    
-    session_id_val = spec.session_ids[0] if spec.session_ids else ""
+    session_id_val = spec.session_ids[0] if spec.session_ids else "default_session"
     
     internal_spec = SearchMemoriesSpec(
         org_id=workspace_id,

@@ -87,7 +87,7 @@ class PeerManager:
             
             await session.refresh(peer)
             
-        logger.info(f"Created peer {peer_id} in workspace {workspace_id}")
+        logger.info("Created peer %s in workspace %s", peer_id, workspace_id)
         return peer
 
     async def delete_peer(self, workspace_id: str, peer_id: str) -> None:
@@ -260,8 +260,7 @@ class PeerManager:
             if not _verify_secret(secret, api_key.key_hash):
                 return None
             
-            # Update last_used_at (best effort, maybe async bg taask in future)
-            # For now, synchronous-ish update
+            # Update last_used_at (best effort)
             stmt_update = (
                 update(ApiKey)
                 .where(ApiKey.key_id == key_id)

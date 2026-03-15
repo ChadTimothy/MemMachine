@@ -12,7 +12,6 @@ from memmachine.common.configuration.mixin_confs import (
 )
 
 
-
 class FalkorDBConf(YamlSerializableMixin, PasswordMixin):
     """Configuration options for a FalkorDB instance."""
 
@@ -134,7 +133,6 @@ class SqlAlchemyConf(YamlSerializableMixin, PasswordMixin):
 class SupportedDB(str, Enum):
     """Supported database providers."""
 
-    # <-- Add these annotations so mypy knows these attributes exist
     conf_cls: type[SqlAlchemyConf] | type[FalkorDBConf]
     dialect: str | None
     driver: str | None
@@ -152,7 +150,7 @@ class SupportedDB(str, Enum):
     ) -> Self:
         obj = str.__new__(cls, value)
         obj._value_ = value
-        obj.conf_cls = conf_cls  # mypy now knows these attributes exist
+        obj.conf_cls = conf_cls
         obj.dialect = dialect
         obj.driver = driver
         return obj
@@ -211,8 +209,6 @@ class DatabasesConf(BaseModel):
                 self.PROVIDER_KEY: provider,
                 self.CONFIG_KEY: config,
             }
-
-
 
         for database_id, conf in self.falkordb_confs.items():
             add_database(database_id, self.FALKORDB, conf.to_yaml_dict())

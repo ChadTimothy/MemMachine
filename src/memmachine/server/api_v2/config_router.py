@@ -166,7 +166,6 @@ async def update_long_term_memory_config(
 ) -> UpdateMemoryConfigResponse:
     """Update long-term memory configuration."""
     try:
-        # Create a base spec without the enabled field
         base_spec = UpdateLongTermMemorySpec(
             embedder=spec.embedder,
             reranker=spec.reranker,
@@ -190,7 +189,6 @@ async def update_short_term_memory_config(
 ) -> UpdateMemoryConfigResponse:
     """Update short-term memory configuration."""
     try:
-        # Create a base spec without the enabled field
         base_spec = UpdateShortTermMemorySpec(
             llm_model=spec.llm_model,
             message_capacity=spec.message_capacity,

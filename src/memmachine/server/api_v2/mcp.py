@@ -167,13 +167,19 @@ class Params(BaseModel):
     )
 
     def _override_with_env_if_exists(self) -> None:
-        """Override with environment variables."""
-        self.workspace_id = os.getenv("MM_WORKSPACE_ID", self.workspace_id)
-        self.peer_id = os.getenv("MM_PEER_ID", self.peer_id)
-        self.session_id = os.getenv("MM_SESSION_ID", self.session_id)
-        self.org_id = os.getenv("MM_ORG_ID", self.org_id)
-        self.proj_id = os.getenv("MM_PROJ_ID", self.proj_id)
-        self.user_id = os.getenv("MM_USER_ID", self.user_id)
+        """Override with environment variables (only when non-empty)."""
+        if ws := os.getenv("MM_WORKSPACE_ID"):
+            self.workspace_id = ws
+        if pid := os.getenv("MM_PEER_ID"):
+            self.peer_id = pid
+        if sid := os.getenv("MM_SESSION_ID"):
+            self.session_id = sid
+        if oid := os.getenv("MM_ORG_ID"):
+            self.org_id = oid
+        if prid := os.getenv("MM_PROJ_ID"):
+            self.proj_id = prid
+        if uid := os.getenv("MM_USER_ID"):
+            self.user_id = uid
 
     def _override_with_context_var_if_exists(self) -> None:
         """Override from context variables."""
@@ -233,13 +239,12 @@ class Params(BaseModel):
         return AddMemoriesSpec(
             workspace_id=self.workspace_id or "ws_legacy",
             session_id=self.session_id,
-            # Map new IDs to legacy fields used by service
-            org_id=self.workspace_id or "ws_legacy",
-            project_id=self.session_id,
+            org_id=self.org_id,
+            project_id=self.proj_id,
             messages=[
                 MemoryMessage(
                     content=content,
-                    producer=self.peer_id or self.user_id,
+                    producer=self.user_id or self.peer_id,
                     role="user",
                     timestamp=datetime.now().astimezone(),
                     metadata={
@@ -256,12 +261,12 @@ class Params(BaseModel):
         return SearchMemoriesSpec(
             workspace_id=self.workspace_id or "ws_legacy",
             session_id=self.session_id,
-            # Map new IDs to legacy fields used by service
-            org_id=self.workspace_id or "ws_legacy",
-            project_id=self.session_id,
+            org_id=self.org_id,
+            project_id=self.proj_id,
             query=query,
             top_k=top_k,
             filter="",
+            types=ALL_MEMORY_TYPES,
         )
         
     def to_delete_memories_spec(
@@ -273,13 +278,11 @@ class Params(BaseModel):
         return DeleteMemoriesSpec(
             workspace_id=self.workspace_id or "ws_legacy",
             session_id=self.session_id,
-            # Map new IDs to legacy fields used by service
-            org_id=self.workspace_id or "ws_legacy",
-            project_id=self.session_id,
+            org_id=self.org_id,
+            project_id=self.proj_id,
             episodic_memory_uids=episodic_memory_uids,
             semantic_memory_uids=semantic_memory_uids,
         )
-
 
 
 class ParamsContextMiddleware:
@@ -475,6 +478,7 @@ async def mcp_http_lifespan(application: FastAPI) -> AsyncIterator[None]:
         application.state.mem_machine = mem_machine
         application.state.peer_manager = _peer_manager
         application.state.workspace_manager = _workspace_manager
+        application.state.session_manager = await mem_machine._resources.get_session_data_manager()
         yield
 
 
@@ -682,21 +686,17 @@ async def mcp_list_sessions(
     if mem_machine and hasattr(mem_machine, "_resources"):
          res_mgr = getattr(mem_machine, "_resources")
          try:
-             session_mgr = await res_mgr.get_session_manager()
-             # We need a method to list sessions by workspace_id.
-             # SessionManager likely has list_sessions(workspace_id=...).
-             # Let's assume it does for now or we will see in verification.
+             session_mgr = await res_mgr.get_session_data_manager()
              sessions = await session_mgr.list_sessions(
                  workspace_id=resolved_workspace_id,
                  limit=limit,
-                 offset=offset
              )
              return [
                  {
-                     "session_id": s.id,
-                     "name": s.name,
+                     "session_id": s.session_id,
+                     "description": s.description,
                      "created_at": s.created_at.isoformat() if s.created_at else None,
-                     "metadata": s.metadata
+                     "metadata": s.user_metadata
                  }
                  for s in sessions
              ]
@@ -740,16 +740,16 @@ async def mcp_get_session_peers(
     try:
         if hasattr(mem_machine, "_resources"):
              res_mgr = getattr(mem_machine, "_resources")
-             session_mgr = await res_mgr.get_session_manager()
+             session_mgr = await res_mgr.get_session_data_manager()
              peers = await session_mgr.get_session_peers(
                  workspace_id=param.workspace_id,
                  session_id=param.session_id
              )
              return [
                  {
-                     "peer_id": p.id,
-                     "name": p.name,
-                     "role": p.role, # If available
+                     "peer_id": p.peer_id,
+                     "session_id": p.session_id,
+                     "joined_at": p.joined_at.isoformat() if p.joined_at else None,
                  }
                  for p in peers
              ]
@@ -805,7 +805,7 @@ async def mcp_create_session(
     if hasattr(mem_machine, "_resources"):
         res_mgr = getattr(mem_machine, "_resources")
         try:
-            session_mgr = await res_mgr.get_session_manager()
+            session_mgr = await res_mgr.get_session_data_manager()
             session_key = f"{resolved_workspace_id}/{session_id}"
 
             from memmachine.common.configuration.episodic_config import EpisodicMemoryConf

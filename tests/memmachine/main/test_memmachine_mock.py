@@ -29,11 +29,18 @@ class DummySessionData:
     """Simple SessionData implementation for tests."""
 
     def __init__(
-        self, session_key: str, org_id: str = "org", project_id: str = "project"
+        self,
+        session_key: str,
+        org_id: str = "org",
+        project_id: str = "project",
+        workspace_id: str = "ws_legacy",
+        peer_id: str = "default",
     ) -> None:
         self._session_key = session_key
         self._org_id = org_id
         self._project_id = project_id
+        self._workspace_id = workspace_id
+        self._peer_id = peer_id
 
     @property
     def session_id(self) -> str:  # pragma: no cover - trivial accessor
@@ -50,6 +57,14 @@ class DummySessionData:
     @property
     def project_id(self) -> str:  # pragma: no cover - trivial accessor
         return self._project_id
+
+    @property
+    def workspace_id(self) -> str:  # pragma: no cover - trivial accessor
+        return self._workspace_id
+
+    @property
+    def peer_id(self) -> str:  # pragma: no cover - trivial accessor
+        return self._peer_id
 
 
 @pytest.mark.asyncio
@@ -398,7 +413,13 @@ async def test_add_episodes_dispatches_to_all_memories(
 
     await memmachine.add_episodes(session, entries)
 
-    episode_storage.add_episodes.assert_awaited_once_with(session.session_key, entries)
+    episode_storage.add_episodes.assert_awaited_once_with(
+        session.session_key, entries,
+        workspace_id=session.workspace_id,
+        session_id=session.session_key,
+        observer_peer_id=session.peer_id,
+        observed_peer_id=session.peer_id,
+    )
     episodic_session.add_memory_episodes.assert_awaited_once_with(stored_episodes)
     semantic_manager.add_message.assert_awaited_once_with(
         episodes=stored_episodes,
@@ -488,10 +509,24 @@ async def test_count_episodes_filters_by_session_only(
 
     assert result == 7
     episode_storage.get_episode_messages_count.assert_awaited_once_with(
-        filter_expr=FilterComparison(
-            field="session_key",
-            op="=",
-            value=session.session_key,
+        filter_expr=FilterAnd(
+            left=FilterAnd(
+                left=FilterComparison(
+                    field="session_key",
+                    op="=",
+                    value=session.session_key,
+                ),
+                right=FilterComparison(
+                    field="workspace_id",
+                    op="=",
+                    value=session.workspace_id,
+                ),
+            ),
+            right=FilterComparison(
+                field="observer_peer_id",
+                op="=",
+                value=session.peer_id,
+            ),
         )
     )
 
@@ -526,10 +561,24 @@ async def test_count_episodes_combines_search_filter(
         "filter_expr"
     ]
     assert combined_filter == FilterAnd(
-        left=FilterComparison(
-            field="session_key",
-            op="=",
-            value=session.session_key,
+        left=FilterAnd(
+            left=FilterAnd(
+                left=FilterComparison(
+                    field="session_key",
+                    op="=",
+                    value=session.session_key,
+                ),
+                right=FilterComparison(
+                    field="workspace_id",
+                    op="=",
+                    value=session.workspace_id,
+                ),
+            ),
+            right=FilterComparison(
+                field="observer_peer_id",
+                op="=",
+                value=session.peer_id,
+            ),
         ),
         right=custom_filter,
     )

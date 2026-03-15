@@ -107,10 +107,8 @@ class ApiKey(Base):
     workspace_id: Mapped[str] = mapped_column(
         ForeignKey("workspaces.workspace_id", ondelete="CASCADE"), nullable=False
     )
-    peer_id: Mapped[str | None] = mapped_column(String(255)) 
-    # Composite FK manually simplified or handled at db level. 
-    # SQLAlchemy composite FKs can be complex, for now relying on DB enforcement.
-    
+    peer_id: Mapped[str | None] = mapped_column(String(255))
+
     scopes: Mapped[list[ApiKeyScope]] = mapped_column(
         ARRAY(ENUM(ApiKeyScope, name="api_key_scope", create_type=False,
                    values_callable=lambda e: [m.value for m in e])),

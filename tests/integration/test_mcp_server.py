@@ -2,6 +2,8 @@
 import pytest
 import pytest_asyncio
 import uuid
+
+pytestmark = pytest.mark.integration
 import contextvars
 from datetime import datetime
 from starlette import status

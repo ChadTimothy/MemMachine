@@ -377,8 +377,6 @@ async def in_memory_semantic_storage():
 
 
 
-
-
 @pytest.fixture(
     params=[
         pytest.param("pgvector_semantic_storage", marks=pytest.mark.integration),
@@ -406,11 +404,33 @@ async def semantic_config_storage(sqlalchemy_engine: AsyncEngine):
         await conn.run_sync(BaseSemanticConfigStore.metadata.drop_all)
 
 
+def _sqlite_safe_tables(metadata):
+    """Filter out tables with PostgreSQL-specific column types (e.g. ARRAY, JSONB)."""
+    from sqlalchemy.dialects.postgresql import ARRAY as PG_ARRAY, JSONB as PG_JSONB, ENUM as PG_ENUM
+
+    pg_types = (PG_ARRAY, PG_JSONB, PG_ENUM)
+    safe = []
+    for table in metadata.sorted_tables:
+        has_pg_only = any(
+            isinstance(col.type, pg_types) for col in table.columns
+        )
+        if not has_pg_only:
+            safe.append(table)
+    return safe
+
+
 @pytest_asyncio.fixture
 async def sql_db_episode_storage(sqlalchemy_engine: AsyncEngine):
     engine = sqlalchemy_engine
     async with engine.begin() as conn:
-        await conn.run_sync(BaseEpisodeStore.metadata.create_all)
+        dialect_name = engine.dialect.name
+        if dialect_name == "sqlite":
+            tables = _sqlite_safe_tables(BaseEpisodeStore.metadata)
+            await conn.run_sync(
+                lambda sync_conn: BaseEpisodeStore.metadata.create_all(sync_conn, tables=tables)
+            )
+        else:
+            await conn.run_sync(BaseEpisodeStore.metadata.create_all)
 
     storage = SqlAlchemyEpisodeStore(engine)
     try:

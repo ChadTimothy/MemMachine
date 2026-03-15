@@ -76,8 +76,6 @@ def test_install_in_windows_default_dir(mock_input, monkeypatch, mock_wizard):
     ]
     monkeypatch.setenv("LOCALAPPDATA", MOCK_LOCALDATA_DIR)
     environment = MockWindowsEnvironment()
-    neo4j_path = Path(MOCK_LOCALDATA_DIR, "MemMachine", "Neo4j")
-    environment.expected_install_dir = str(neo4j_path)
     installer = WindowsInstaller(environment)
     installer.install()
     assert Path("~/.config/memmachine/cfg.yml").expanduser().exists()
@@ -121,10 +119,8 @@ def test_install_in_macos_x64(mock_machine, mock_input, mock_wizard):
 
 
 
-
 class MockLinuxEnvironment(LinuxEnvironment):
     pass
-
 
 
 @patch("builtins.input")

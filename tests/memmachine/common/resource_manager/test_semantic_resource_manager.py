@@ -15,10 +15,8 @@ def mock_resource_manager():
     rm = MagicMock(spec=CommonResourceManager)
     db_manager = MagicMock(spec=DatabaseManager)
     rm.database_manager = db_manager
-    
-    # Create configuration mock
+
     conf_mock = MagicMock()
-    # Need to simulate dictionary behavior or object attribute access depending on usage
     conf_mock.falkordb_confs = {"falkordb-prod": MagicMock()}
     conf_mock.relational_db_confs = {"postgres-prod": MagicMock()}
     
@@ -73,8 +71,7 @@ async def test_get_semantic_storage_relational(mock_resource_manager, mock_episo
     
     mock_engine = AsyncMock()
     mock_resource_manager.get_sql_engine.return_value = mock_engine
-    
-    # Mock startup method on storage class to avoid actual DB calls
+
     with patch.object(SqlAlchemyPgVectorSemanticStorage, "startup", return_value=None):
         storage = await manager.get_semantic_storage()
     

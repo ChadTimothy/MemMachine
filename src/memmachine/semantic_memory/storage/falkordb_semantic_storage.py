@@ -55,24 +55,14 @@ class FalkorDBSemanticStorage(SemanticStorage):
 
     def _get_col(self, base: str, workspace_id: str | None = None, observer_peer_id: str | None = None) -> str:
         """Get the collection name, optionally scoped by workspace and peer."""
-        # For now, we'll keep the base name but we could prefix it:
-        # if workspace_id and observer_peer_id:
-        #    return f"{base}_{workspace_id}_{observer_peer_id}"
         return base
 
     async def startup(self) -> None:
         """Initialize the storage."""
-        # VectorGraphStore is already initialized/managed by ResourceManager usually?
-        # But we can ensure connection here.
-        if hasattr(self._store, "_ensure_connected"):
-             # This is internal, but maybe we can call a public validation or just assume it's ready?
-             pass
-        # We might want to ensure indexes exist.
-        # VectorGraphStore creates them lazily on add_nodes usually.
+        pass
 
     async def cleanup(self) -> None:
         """Clean up resources."""
-        # Managed externally usually, but if we own it:
         await self._store.close()
 
     async def delete_all(self) -> None:
@@ -107,8 +97,6 @@ class FalkorDBSemanticStorage(SemanticStorage):
         node = nodes[0]
         citations: list[EpisodeIdT] | None = None
         if load_citations:
-            # Fetch connected history nodes
-            # Assuming citations are edges from Feature -> Episode
             related = await self._store.search_related_nodes(
                 relation=self.CITATION_RELATION,
                 this_collection=self.FEATURE_COLLECTION,
@@ -173,18 +161,7 @@ class FalkorDBSemanticStorage(SemanticStorage):
     ) -> None:
         set_clauses = []
         params = {"uid": str(feature_id)}
-        
-        # Helper to mangle if strict, but we use strict names for properties.
-        # VectorGraphStore has internal mangling rules. 
-        # FalkorDBSemanticStorage should try to reuse them OR map manually.
-        # We manually mapped in add_feature: "set_id" -> "set_id", etc.
-        # VectorGraphStore.add_nodes -> _sanitize_properties -> mangle_property_name.
-        # But we are bypassing add_nodes here.
-        # We must align with FalkorDBVectorGraphStore naming.
-        # "set_id" -> mangled("set_id") -> sanitized.
-        # To avoid duplication, we should rely on store's helper functions if public, or reimplement.
-        # FalkorDBVectorGraphStore exposes update_node_properties which handles mangling.
-        
+
         props_to_update = {}
         if set_id is not None: props_to_update["set_id"] = set_id
         if category_name is not None: props_to_update["semantic_category_id"] = category_name
@@ -195,7 +172,6 @@ class FalkorDBSemanticStorage(SemanticStorage):
              for k, v in metadata.items():
                  props_to_update[f"metadata.{k}"] = v
         
-        # 1. Update regular properties via store method (handles sanitization)
         if props_to_update:
             await self._store.update_node_properties(
                 collection=self.FEATURE_COLLECTION,
@@ -203,41 +179,16 @@ class FalkorDBSemanticStorage(SemanticStorage):
                 properties=props_to_update
             )
             
-        # 2. Update embedding manually if needed (store interface limited for now)
         if embedding is not None:
-            # We assume embedding name is "embedding" (mangled?)
-            # In add_feature: embeddings={"embedding": ...}
-            # FalkorDBVectorGraphStore mangles it? 
-            # mangle_embedding_name("embedding") -> "embedding_embedding" usually.
-            # And sanitize -> "s_embedding_embedding" (with s_ prefix).
-            
-            # We can use execute_query.
-            # But we need exact property name.
-            # Let's rely on standard name "s_embedding_embedding" if configured.
-            # This is brittle.
-            # Ideally extend VectorGraphStore.
-            
-            # For now, simplistic approach:
             emb_list = embedding.tolist()
             feature_col = _sanitize_name(self.FEATURE_COLLECTION)
-            # Assuming s_embedding_embedding.
             query = (
                 f"MATCH (n:{feature_col} {{uid: $uid}})\n"
                 "SET n.s_embedding_embedding = vecf32($emb)"
             )
             await self._store.execute_query(query, {"uid": str(feature_id), "emb": emb_list})
-            
-            # Also update modified_at -> updated_at
-            # Store logic doesn't auto-update timestamps. We should.
-            ts_query = (
-                 f"MATCH (n:{feature_col} {{uid: $uid}})\n"
-                 "SET n.s_property_attributes_updated_at = timestamp() / 1000.0" 
-            )
-            # Reimplementing sanitization of updated_at is painful.
-            # Let's add updated_at to props_to_update instead.
-        
+
         if props_to_update or embedding is not None:
-             # Ensure updated_at is updated
              await self._store.update_node_properties(
                 collection=self.FEATURE_COLLECTION,
                 node_uid=str(feature_id),
@@ -260,7 +211,6 @@ class FalkorDBSemanticStorage(SemanticStorage):
         tag_threshold: int | None = None,
         load_citations: bool = False,
     ) -> list[SemanticFeature]:
-        # Parsing page_num for offset not directly supported by all store methods
         limit = page_size if page_size else 1000
         offset = None
 
@@ -279,8 +229,6 @@ class FalkorDBSemanticStorage(SemanticStorage):
         if vector_search_opts:
             min_similarity = None
             if vector_search_opts.min_distance is not None:
-                # Based on tests, min_distance behaves like min_similarity threshold.
-                # e.g. 0.0 allows everything (sim >= 0.0). 0.5 allows sim >= 0.5.
                 min_similarity = vector_search_opts.min_distance
 
             nodes = await self._store.search_similar_nodes(
@@ -300,10 +248,6 @@ class FalkorDBSemanticStorage(SemanticStorage):
                 property_filter=mapped_filter
             )
 
-        # Handle page_num/offset manually if store doesn't support it?
-        # Store implementations support LIMIT but not OFFSET in interfaces shown.
-        # Validation might require iterating.
-        
         features = []
         for n in nodes:
             citations = None
@@ -326,8 +270,6 @@ class FalkorDBSemanticStorage(SemanticStorage):
         *,
         filter_expr: FilterExpr | None = None,
     ) -> None:
-        # Feature set delete by filter not directly exposed in simple delete_nodes.
-        # Would need to search then delete.
         mapped_filter = self._map_filter_fields(filter_expr)
         nodes = await self._store.search_matching_nodes(
             collection=self.FEATURE_COLLECTION,
@@ -423,7 +365,7 @@ class FalkorDBSemanticStorage(SemanticStorage):
             params["set_ids"] = [str(sid) for sid in set_ids]
             
         if is_ingested is not None:
-            where_parts.append(f"r.ingested = $ingested")
+            where_parts.append("r.ingested = $ingested")
             params["ingested"] = is_ingested
 
         if workspace_id:
@@ -483,8 +425,6 @@ class FalkorDBSemanticStorage(SemanticStorage):
         history_col = _sanitize_name(self.HISTORY_COLLECTION)
         has_history_rel = _sanitize_name(self.HAS_HISTORY_RELATION)
         
-        # History nodes (Episodes) in FalkorDB should have workspace/peer props
-        # so they match the Episodic Memory view.
         query = (
             f"MERGE (s:{set_col} {{uid: $set_id}})\n"
             f"MERGE (h:{history_col} {{uid: $history_id}})\n"
@@ -503,9 +443,6 @@ class FalkorDBSemanticStorage(SemanticStorage):
         )
 
     async def delete_history(self, history_ids: list[EpisodeIdT]) -> None:
-        # Deletes the relation from set, and maybe the history node if desired?
-        # Assuming just relations for "ingestion tracking".
-        # But if history is deleted from DB, we should remove the node or edges.
         history_col = _sanitize_name(self.HISTORY_COLLECTION)
         query = (
             f"MATCH (h:{history_col})\n"
@@ -542,8 +479,6 @@ class FalkorDBSemanticStorage(SemanticStorage):
         history_col = _sanitize_name(self.HISTORY_COLLECTION)
         has_history_rel = _sanitize_name(self.HAS_HISTORY_RELATION)
         
-        # Use OPTIONAL MATCH to include sets with 0 uningested messages (all ingested) if min=0
-        # And aggregate conditionally.
         query = (
             f"MATCH (s:{set_col})\n"
             f"OPTIONAL MATCH (s)-[r:{has_history_rel}]->(h:{history_col})\n"
@@ -571,7 +506,6 @@ class FalkorDBSemanticStorage(SemanticStorage):
             params["min_count"] = min_uningested_messages
             
         if older_than is not None:
-             # Older than expects oldest uningested message to be older than limit.
              limit_ms = int(older_than.timestamp() * 1000)
              having_parts.append(f"oldest_msg_ts < $limit_ms")
              params["limit_ms"] = limit_ms
@@ -664,7 +598,6 @@ class FalkorDBSemanticStorage(SemanticStorage):
 
     def _node_to_feature(self, node: Node, citations: list[EpisodeIdT] | None) -> SemanticFeature:
         props = node.properties
-        # Extract metadata
         meta = {}
         for k, v in props.items():
             if k.startswith("metadata."):

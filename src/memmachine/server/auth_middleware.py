@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 PUBLIC_PATHS: set[str] = {
     "/api/v2/health",
     "/api/v2/metrics",
+    "/api/v2/auth/keys/validate",
     "/docs",
     "/openapi.json",
     "/redoc",

@@ -97,6 +97,7 @@ def _require_admin_scope(request: Request) -> None:
 
         raise HTTPException(status_code=403, detail="Admin scope required")
 
+
 class ListApiKeyItem(BaseModel):
     """Single API key in the list response (no secret/hash exposed)."""
 

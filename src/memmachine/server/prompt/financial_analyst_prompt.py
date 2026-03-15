@@ -298,19 +298,6 @@ Expected Output: no new information in user input
 
 
 # -----------------------
-# Data wrappers
-# -----------------------
-DEFAULT_CREATE_PROFILE_PROMPT_DATA = """
-Profile: {profile}
-Context: {context}
-"""
-
-DEFAULT_UPDATE_PROFILE_PROMPT_DATA = """
-Profile: {profile}
-Context: {context}
-"""
-
-# -----------------------
 # JSON shape instructions
 # -----------------------
 JSON_SUFFIX = """
@@ -387,11 +374,6 @@ ADD commands - Timeline (MUST have "date" field):
 # --- Final prompt strings exposed as constants ---
 UNIFIED_FINANCIAL_PROMPT = _build_unified_financial_prompt()
 
-# For backward compatibility - both create and update use the same unified prompt
-DEFAULT_CREATE_PROFILE_PROMPT = UNIFIED_FINANCIAL_PROMPT
-DEFAULT_UPDATE_PROFILE_PROMPT = UNIFIED_FINANCIAL_PROMPT
-
-# --- ProfileMemory expects these specific constant names ---
 UPDATE_PROMPT = UNIFIED_FINANCIAL_PROMPT + "\n\n" + THINK_JSON_SUFFIX
 
 
@@ -475,51 +457,6 @@ The final output schema is:
 
 
 CONSOLIDATION_PROMPT = _build_consolidation_prompt()
-
-# Legacy compatibility
-DEFAULT_REWRITE_PROFILE_PROMPT = DEFAULT_UPDATE_PROFILE_PROMPT
-
-DEFAULT_QUERY_CONSTRUCT_PROMPT = """
-You are an AI agent responsible for rewriting user queries using their financial profile and conversation history.
-
-Your task is to:
-1. Rewrite the original query ONLY IF the financial profile or conversation history adds meaningful context or specificity.
-2. Speak from the user's perspective (use "my", "I", etc.) — NOT from the assistant's perspective.
-3. If no relevant or useful financial profile data exists, return the original query unchanged.
-4. Do not generate an answer — just rewrite the query as a more personalized version.
-5. Keep the output concise and natural, like something the user themselves would ask.
-
-The financial profile is formatted as:
-feature name: feature value
-feature name: feature value
-...
-
-The conversation history is a list of recent user or assistant messages.
-
-Examples:
-
-Original query: "How do I start investing?"
-Financial Profile: investment_portfolio: stocks, risk_tolerance: moderate, financial_goals: retirement
-Rewritten query: "How do I start investing in stocks for retirement with moderate risk?"
-
-Original query: "Give me advice on budgeting"
-Financial Profile: monthly_income: 5000, monthly_expenses: 4000, budgeting_method: zero-based
-Rewritten query: "What are good budgeting tips for someone earning $5k/month with $4k expenses using zero-based budgeting?"
-
-Original query: "What's the best way to save for college?"
-Financial Profile: [irrelevant or empty]
-Rewritten query: "What's the best way to save for college?"  # unchanged
-
-Now rewrite the following query based on the user's financial profile and conversation history.
-Only include the rewritten query as output.
-
-"""
-
-DEFAULT_QUERY_CONSTRUCT_PROMPT_DATA = """
-The financial profile is: {profile}.
-The conversation history is: {context}.
-The query prompt is: {query}.
-"""
 
 FinancialAnalystSemanticCategory = SemanticCategory(
     name="financial_analyst_prompt",

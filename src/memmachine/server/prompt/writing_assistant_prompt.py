@@ -265,16 +265,6 @@ Profile Extraction Guidelines:
 """
 
 # -----------------------
-# All Configuration Consolidation
-# -----------------------
-CONFIG = {
-    "SYSTEM_PROMPT": SYSTEM_PROMPT,
-    "WRITING_STYLE_FEATURES": WRITING_STYLE_FEATURES,
-    "WRITING_STYLE_ANALYSIS_RULES": WRITING_STYLE_ANALYSIS_RULES,
-    "PROFILE_EXTRACTION_RULES": PROFILE_EXTRACTION_RULES,
-}
-
-# -----------------------
 # Profile Update Prompt
 # -----------------------
 UPDATE_PROMPT = f"""
@@ -429,50 +419,11 @@ The final output schema is:
 }
 """
 
-# -----------------------
-# Configuration Dictionary
-# -----------------------
-CONFIG = {
-    "UPDATE_PROMPT": UPDATE_PROMPT,
-    "CONSOLIDATION_PROMPT": CONSOLIDATION_PROMPT,
-    "QUERY_CONSTRUCTION_PROMPT": QUERY_CONSTRUCTION_PROMPT,
-    "WRITING_STYLE_FEATURES": WRITING_STYLE_FEATURES,
-}
-
-
-# -----------------------
-# Main Configuration Export
-# -----------------------
-def get_writing_assistant_config() -> dict:
-    """Get the complete writing assistant configuration."""
-    return CONFIG.copy()
-
-
-def get_update_prompt() -> str:
-    """Get the profile update prompt."""
-    return UPDATE_PROMPT
-
-
-def get_query_construction_prompt() -> str:
-    """Get the query construction prompt."""
-    return QUERY_CONSTRUCTION_PROMPT
-
-
-def get_writing_style_features() -> list[str]:
-    """Get the list of writing style features."""
-    return WRITING_STYLE_FEATURES.copy()
-
-
-def get_consolidation_prompt() -> str:
-    """Get the consolidation prompt."""
-    return CONSOLIDATION_PROMPT
-
-
 WritingAssistantSemanticCategory = SemanticCategory(
     name="writing_assistant",
     prompt=RawSemanticPrompt(
-        update_prompt=get_update_prompt(),
-        consolidation_prompt=get_consolidation_prompt(),
+        update_prompt=UPDATE_PROMPT,
+        consolidation_prompt=CONSOLIDATION_PROMPT,
     ),
 )
 

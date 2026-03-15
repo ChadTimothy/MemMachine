@@ -22,6 +22,8 @@ class TestMemory:
         client.base_url = "http://localhost:8080"
         client.timeout = 30
         client.request = Mock()
+        client.workspace_id = None
+        client.peer_id = None
         return client
 
     def test_init_with_required_params(self, mock_client):

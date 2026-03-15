@@ -11,16 +11,14 @@ from memmachine.common.configuration.database_conf import (
 
 
 def test_parse_supported_db_enums():
-
-
     pg_db = SupportedDB.POSTGRES
-    assert not pg_db.is_neo4j
+    assert not pg_db.is_falkordb
     assert pg_db.conf_cls == SqlAlchemyConf
     assert pg_db.dialect == "postgresql"
     assert pg_db.driver == "asyncpg"
 
     sqlite_db = SupportedDB.SQLITE
-    assert not sqlite_db.is_neo4j
+    assert not sqlite_db.is_falkordb
     assert sqlite_db.conf_cls == SqlAlchemyConf
     assert sqlite_db.dialect == "sqlite"
     assert sqlite_db.driver == "aiosqlite"
@@ -80,9 +78,6 @@ def clear_env(monkeypatch):
 def test_parse_valid_storage_dict(db_conf_dict):
     storage_conf = DatabasesConf.parse(db_conf_dict)
 
-
-
-    # Postgres check
     pg_conf = storage_conf.relational_db_confs["main_postgres"]
     assert isinstance(pg_conf, SqlAlchemyConf)
     assert pg_conf.dialect == "postgresql"
@@ -116,8 +111,6 @@ def test_read_db_password_from_env(monkeypatch, db_conf_dict):
 
 
 
-
-
 def test_parse_unknown_provider_raises():
     input_dict = {
         "databases": {"bad_storage": {"provider": "unknown_db", "host": "localhost"}},
@@ -131,7 +124,7 @@ def test_parse_unknown_provider_raises():
 def test_parse_empty_storage_returns_empty_conf():
     input_dict = {"databases": {}}
     storage_conf = DatabasesConf.parse(input_dict)
-    assert storage_conf.neo4j_confs == {}
+    assert storage_conf.falkordb_confs == {}
     assert storage_conf.relational_db_confs == {}
 
 
@@ -140,6 +133,3 @@ def test_serialize_deserialize_database_conf(db_conf_dict):
     yaml_str = conf.to_yaml()
     conf_cp = DatabasesConf.parse(yaml.safe_load(yaml_str))
     assert conf == conf_cp
-
-
-

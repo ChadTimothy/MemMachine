@@ -362,19 +362,6 @@ Expected Output: no new information in user input
 
 
 # -----------------------
-# Data wrappers
-# -----------------------
-DEFAULT_CREATE_PROFILE_PROMPT_DATA = """
-Profile: {profile}
-Context: {context}
-"""
-
-DEFAULT_UPDATE_PROFILE_PROMPT_DATA = """
-Profile: {profile}
-Context: {context}
-"""
-
-# -----------------------
 # JSON shape instructions
 # -----------------------
 # NOTE: 'date' is optional and only used for timeline entries; the manager can pass it to metadata_timestamp.
@@ -461,11 +448,6 @@ ADD commands - Timeline (MUST have "date" field):
 # --- Final prompt strings exposed as constants (built from CRM_FEATURES/enums) ---
 UNIFIED_CRM_PROMPT = _build_unified_crm_prompt()
 
-# For backward compatibility - both create and update use the same unified prompt
-DEFAULT_CREATE_PROFILE_PROMPT = UNIFIED_CRM_PROMPT
-DEFAULT_UPDATE_PROFILE_PROMPT = UNIFIED_CRM_PROMPT
-
-# --- ProfileMemory expects these specific constant names ---
 UPDATE_PROMPT = UNIFIED_CRM_PROMPT + "\n\n" + THINK_JSON_SUFFIX
 
 

@@ -11,7 +11,7 @@ from typing import Protocol, runtime_checkable
 from pydantic import BaseModel, JsonValue
 
 from memmachine.common.episode_store import Episode, EpisodeIdT
-from memmachine.common.filter.filter_parser import And, Comparison, FilterExpr
+from memmachine.common.filter.filter_parser import FilterExpr
 from memmachine.semantic_memory.config_store.config_store import (
     SemanticConfigStorage as ESemanticConfigStorage,
 )
@@ -199,14 +199,6 @@ class SemanticSessionManager:
             metadata=set_metadata,
         )
 
-        if session_data.workspace_id:
-            ws_filter = Comparison(field="workspace_id", op="=", value=session_data.workspace_id)
-            search_filter = And(left=ws_filter, right=search_filter) if search_filter else ws_filter
-
-        if session_data.peer_id:
-            peer_filter = Comparison(field="observer_peer_id", op="=", value=session_data.peer_id)
-            search_filter = And(left=peer_filter, right=search_filter) if search_filter else peer_filter
-
         return await self._semantic_service.search(
             set_ids=list(set_ids),
             query=message,
@@ -314,14 +306,6 @@ class SemanticSessionManager:
             metadata=set_metadata,
         )
 
-        if session_data.workspace_id:
-            ws_filter = Comparison(field="workspace_id", op="=", value=session_data.workspace_id)
-            search_filter = And(left=ws_filter, right=search_filter) if search_filter else ws_filter
-
-        if session_data.peer_id:
-            peer_filter = Comparison(field="observer_peer_id", op="=", value=session_data.peer_id)
-            search_filter = And(left=peer_filter, right=search_filter) if search_filter else peer_filter
-
         return await self._semantic_service.get_set_features(
             set_ids=list(set_ids),
             filter_expr=search_filter,
@@ -343,14 +327,6 @@ class SemanticSessionManager:
             session_data=session_data,
             metadata=set_metadata,
         )
-
-        if session_data.workspace_id:
-            ws_filter = Comparison(field="workspace_id", op="=", value=session_data.workspace_id)
-            property_filter = And(left=ws_filter, right=property_filter) if property_filter else ws_filter
-
-        if session_data.peer_id:
-            peer_filter = Comparison(field="observer_peer_id", op="=", value=session_data.peer_id)
-            property_filter = And(left=peer_filter, right=property_filter) if property_filter else peer_filter
 
         await self._semantic_service.delete_feature_set(
             set_ids=list(set_ids),

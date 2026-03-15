@@ -1,11 +1,9 @@
 """
-Manages short-term memory for a conversational session.
+Short-term memory for a conversational session.
 
-This module provides the `SessionMemory` class, which is responsible for
-storing and managing a sequence of conversational turns (episodes) within a
-single session. It uses a deque with a fixed capacity and evicts older
-episodes when memory limits (message length) are reached. Evicted episodes
-are summarized asynchronously to maintain context over a longer conversation.
+Stores recent conversational turns (episodes) in a bounded deque and evicts
+older episodes when memory limits are reached. Evicted episodes are summarized
+asynchronously to maintain context over longer conversations.
 """
 
 import asyncio
@@ -34,18 +32,7 @@ logger = logging.getLogger(__name__)
 
 
 class ShortTermMemoryParams(BaseModel):
-    """
-    Parameters for configuring the short-term memory.
-
-    Attributes:
-        session_key (str): The unique identifier for the session.
-        llm_model (LanguageModel): The language model to use for summarization.
-        data_manager (SessionDataManager): The session data manager.
-        summary_prompt_system (str): The system prompt for the summarization.
-        summary_prompt_user (str): The user prompt for the summarization.
-        message_capacity (int): The maximum number of messages to summarize.
-
-    """
+    """Parameters for configuring the short-term memory."""
 
     session_key: str = Field(..., description="Session identifier", min_length=1)
     llm_model: InstanceOf[LanguageModel] = Field(
@@ -89,13 +76,12 @@ class ShortTermMemoryParams(BaseModel):
 
 
 class ShortTermMemory:
-    # pylint: disable=too-many-instance-attributes
     """
-    Manages the short-term memory of conversion context.
+    Manages the short-term memory of conversation context.
 
-    This class stores a sequence of recent events (episodes) in a deque with a
-    fixed capacity. When the memory becomes full (based on the total message length),
-    older events are evicted and summarized.
+    Stores recent episodes in a deque with a fixed capacity. When the memory
+    becomes full (based on total message length), older episodes are evicted
+    and summarized.
     """
 
     def __init__(
@@ -104,9 +90,6 @@ class ShortTermMemory:
         summary: str = "",
         episodes: list[Episode] | None = None,
     ) -> None:
-        # pylint: disable=too-many-arguments
-        # pylint: disable=too-many-positional-arguments
-        """Initialize the ShortTermMemory instance."""
         self._memory: deque[Episode] = deque()
         self._current_episode_count = 0
         self._max_message_len = param.message_capacity
@@ -208,12 +191,7 @@ class ShortTermMemory:
             await self._consolidator.wait_until_done()
 
     async def _do_evict(self) -> None:
-        """
-        Evict episodes to make space while building a summary asynchronously.
-
-        asynchronously. It clears the stats. It keeps as many episode
-        as possible for current capacity.
-        """
+        """Evict old episodes and trigger async summarization to free capacity."""
         # Remove old messages that have been summarized
         while len(self._memory) > self._current_episode_count and await self._is_full():
             self._current_message_len -= len(self._memory[0].content)
@@ -336,10 +314,9 @@ class ShortTermMemory:
             return self._check_filter(episode, filters.right)
 
         if isinstance(filters, Or):
-            or_filter = cast(Or, filters)
-            if self._check_filter(episode, or_filter.left):
+            if self._check_filter(episode, filters.left):
                 return True
-            return self._check_filter(episode, or_filter.right)
+            return self._check_filter(episode, filters.right)
         logger.warning("Unsupported logical filter: %s", type(filters).__name__)
         return False
 
@@ -499,9 +476,7 @@ class ShortTermMemoryConsolidator:
         self._pending_episodes: list[Episode] = []
         self._worker_task: asyncio.Task | None = None
         self._lock = asyncio.Lock()
-        self._summary_lock = (
-            rw_locks.AsyncRWLock()
-        )  # Protects the pending list and task state
+        self._summary_lock = rw_locks.AsyncRWLock()
 
     @property
     def is_running(self) -> bool:

@@ -119,8 +119,6 @@ async def test_invalid_language_model(invalid_resource_manager):
 
 
 
-
-
 @pytest.mark.asyncio
 async def test_invalid_relational_db_engine(invalid_resource_manager):
     with pytest.raises(Exception, match=f"SQL config '{SQLDB_ID}' failed verification"):

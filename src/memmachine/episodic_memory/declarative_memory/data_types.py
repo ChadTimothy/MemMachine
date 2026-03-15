@@ -17,7 +17,7 @@ class ContentType(Enum):
     TEXT = "text"
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, eq=True)
 class Episode:
     """A single episodic memory entry."""
 
@@ -31,26 +31,12 @@ class Episode:
     )
     user_metadata: JsonValue = None
 
-    def __eq__(self, other: object) -> bool:
-        """Compare episodes by UID."""
-        if not isinstance(other, Episode):
-            return False
-        return (
-            self.uid == other.uid
-            and self.timestamp == other.timestamp
-            and self.source == other.source
-            and self.content_type == other.content_type
-            and self.content == other.content
-            and self.filterable_properties == other.filterable_properties
-            and self.user_metadata == other.user_metadata
-        )
-
     def __hash__(self) -> int:
         """Hash an episode by its UID."""
         return hash(self.uid)
 
 
-@dataclass(kw_only=True)
+@dataclass(kw_only=True, eq=True)
 class Derivative:
     """A derived episodic memory linked to a source episode."""
 
@@ -62,19 +48,6 @@ class Derivative:
     filterable_properties: dict[str, FilterablePropertyValue] = field(
         default_factory=dict,
     )
-
-    def __eq__(self, other: object) -> bool:
-        """Compare derivatives by UID."""
-        if not isinstance(other, Derivative):
-            return False
-        return (
-            self.uid == other.uid
-            and self.timestamp == other.timestamp
-            and self.source == other.source
-            and self.content_type == other.content_type
-            and self.content == other.content
-            and self.filterable_properties == other.filterable_properties
-        )
 
     def __hash__(self) -> int:
         """Hash a derivative by its UID."""
