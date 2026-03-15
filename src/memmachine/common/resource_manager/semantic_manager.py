@@ -71,7 +71,6 @@ class SemanticResourceManager:
                 "No database configured for semantic storage.", "semantic_memory"
             )
 
-        # TODO: validate/choose based on database provider
         storage: SemanticStorage
         db_manager = self._resource_manager.database_manager
         

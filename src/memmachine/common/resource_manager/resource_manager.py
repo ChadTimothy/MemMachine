@@ -89,8 +89,6 @@ class ResourceManagerImpl:
 
         await asyncio.gather(*tasks)
 
-        # TODO: Build semantic storage, episodic storage, and session data storage lazily when actually used
-
     async def close(self) -> None:
         """Close resources and clean up state."""
         tasks = []
@@ -106,8 +104,6 @@ class ResourceManagerImpl:
         return await self._database_manager.async_get_sql_engine(
             name, validate=validate
         )
-
-
 
     async def get_vector_graph_store(self, name: str) -> VectorGraphStore:
         """Return a vector graph store by name."""

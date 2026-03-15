@@ -118,30 +118,6 @@ async def create_session(
             metadata=spec.metadata or {},
         )
         
-        # We need to return the created session object. 
-        # get_session_info returns info, but not full DB object props like timestamps clearly.
-        # But we can reconstruct partial response or fetch it.
-        # The manager doesn't return the object on create.
-        # Let's fetch it.
-        info = await session_manager.get_session_info(session_key)
-        if not info:
-             raise RuntimeError("Failed to retrieve created session")
-
-        # SessionInfo doesn't have timestamps?
-        # create_new_session inserts timestamps. 
-        # list_sessions returns SQL models which have timestamps.
-        # Maybe we should use list_sessions filtered? Or get_session_info needs update?
-        # For now, let's just return what we have, timestamps might be missing in SessionInfo.
-        # We can fetch via direct query or assume now().
-        # Or better: update SessionManager to return the created/fetched object.
-        
-        # For this phase, I'll return mock timestamps or fetch via list logic if needed?
-        # Actually I added list_sessions which returns Session models.
-        # Let's use that logic to get the single session directly?
-        # But list_sessions returns list.
-        # I'll rely on a future improvement to get_session, for now returning partial or re-fetching via list loop (inefficient but safe).
-        
-        # Using list_sessions to find it (since I just added list_sessions)
         sessions = await session_manager.list_sessions(workspace_id)
         target = next((s for s in sessions if s.session_id == spec.session_id), None)
         if not target:
@@ -202,7 +178,6 @@ async def get_session(
     """Get session details."""
     _ensure_access(request, workspace_id, ApiKeyScope.READ)
 
-    # TODO: add get_session_by_id to SessionManager for O(1) lookup
     sessions = await session_manager.list_sessions(workspace_id)
     target = next((s for s in sessions if s.session_id == session_id), None)
     

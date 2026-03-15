@@ -181,6 +181,13 @@ def upgrade() -> None:
     op.create_index('idx_episodestore_observed', 'episodestore', ['workspace_id', 'observed_peer_id'])
     op.create_index('idx_episodestore_self_observation', 'episodestore', ['workspace_id', 'observer_peer_id'], postgresql_where=sa.text('is_self_observation = TRUE'))
 
+    # set_ingested_history table
+    op.add_column('set_ingested_history', sa.Column('workspace_id', sa.String(255)))
+    op.add_column('set_ingested_history', sa.Column('observer_peer_id', sa.String(255)))
+    op.execute("UPDATE set_ingested_history SET workspace_id = 'ws_legacy', observer_peer_id = 'default' WHERE workspace_id IS NULL")
+    op.alter_column('set_ingested_history', 'workspace_id', nullable=False)
+    op.alter_column('set_ingested_history', 'observer_peer_id', nullable=False)
+
     # Feature Table (renamed from prof in earlier migration)
     op.add_column('feature', sa.Column('workspace_id', sa.String(255)))
     op.add_column('feature', sa.Column('observer_peer_id', sa.String(255)))

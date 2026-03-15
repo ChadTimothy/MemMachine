@@ -3,8 +3,7 @@ from uuid import uuid4
 
 import pytest
 import pytest_asyncio
-from neo4j import AsyncGraphDatabase
-from testcontainers.neo4j import Neo4jContainer
+from testcontainers.core.container import DockerContainer
 
 from memmachine.common.episode_store import Episode
 from memmachine.common.filter.filter_parser import (
@@ -16,9 +15,9 @@ from memmachine.common.filter.filter_parser import (
 from memmachine.common.filter.filter_parser import (
     Or as FilterOr,
 )
-from memmachine.common.vector_graph_store.neo4j_vector_graph_store import (
-    Neo4jVectorGraphStore,
-    Neo4jVectorGraphStoreParams,
+from memmachine.common.vector_graph_store.falkordb_vector_graph_store import (
+    FalkorDBVectorGraphStore,
+    FalkorDBVectorGraphStoreParams,
 )
 from memmachine.episodic_memory.long_term_memory import (
     LongTermMemory,
@@ -70,46 +69,31 @@ def reranker():
 
 
 @pytest.fixture(scope="module")
-def neo4j_connection_info():
+def falkordb_connection_info():
     if not is_docker_available():
         pytest.skip("Docker is not available")
 
-    neo4j_username = "neo4j"
-    neo4j_password = "password"
-
-    with Neo4jContainer(
-        image="neo4j:latest",
-        username=neo4j_username,
-        password=neo4j_password,
-    ) as neo4j:
+    with DockerContainer("falkordb/falkordb:latest").with_exposed_ports(6379) as container:
         yield {
-            "uri": neo4j.get_connection_url(),
-            "username": neo4j_username,
-            "password": neo4j_password,
+            "host": container.get_container_host_ip(),
+            "port": int(container.get_exposed_port(6379)),
+            "password": "",
         }
 
 
 @pytest_asyncio.fixture(scope="module")
-async def neo4j_driver(neo4j_connection_info):
-    driver = AsyncGraphDatabase.driver(
-        neo4j_connection_info["uri"],
-        auth=(
-            neo4j_connection_info["username"],
-            neo4j_connection_info["password"],
-        ),
-    )
-    yield driver
-    await driver.close()
-
-
-@pytest.fixture(scope="module")
-def vector_graph_store(neo4j_driver):
-    return Neo4jVectorGraphStore(
-        Neo4jVectorGraphStoreParams(
-            driver=neo4j_driver,
+async def vector_graph_store(falkordb_connection_info):
+    store = FalkorDBVectorGraphStore(
+        FalkorDBVectorGraphStoreParams(
+            host=falkordb_connection_info["host"],
+            port=falkordb_connection_info["port"],
+            password=falkordb_connection_info["password"],
+            graph_name=f"test_ltm_{uuid4().hex[:8]}",
             force_exact_similarity_search=True,
         ),
     )
+    yield store
+    await store.close()
 
 
 @pytest.fixture(scope="module")

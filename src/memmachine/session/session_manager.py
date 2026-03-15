@@ -1,20 +1,15 @@
 import logging
-import json
 import os
-from typing import Any, cast
 from datetime import datetime, timezone
 
-from sqlalchemy import select, update, insert, delete, and_, text
+from sqlalchemy import select, delete
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from memmachine.common.configuration.episodic_config import EpisodicMemoryConf
 from memmachine.common.errors import SessionAlreadyExistsError, SessionNotFoundError
 from memmachine.common.session_manager.session_data_manager import SessionDataManager
 from memmachine.common.postgresql.models import Session, SessionPeer
-# We need to define ShortTermMemory model since it wasn't in core models yet
-# Or add it to models.py. Adding here for now to allow self-contained management.
 
 logger = logging.getLogger(__name__)
 
@@ -31,15 +26,9 @@ class ShortTermMemory(Base):
     episode_num: Mapped[int]
     timestamp: Mapped[int]
     
-    # FKs would ideally point to sessions, but we don't want to redefine Session here.
-    # We will rely on application logic or add FK constraint via DDL if needed.
-    # For now, loose coupling.
 
 class SessionManager(SessionDataManager):
-    """
-    SessionManager implementation using the Peer Architecture schema.
-    Replaces legacy SessionDataManagerSQL.
-    """
+    """SessionManager using the Peer Architecture schema."""
 
     def __init__(self, engine: AsyncEngine):
         self._engine = engine
@@ -74,10 +63,6 @@ class SessionManager(SessionDataManager):
         metadata: dict[str, object],
     ) -> None:
         workspace_id, session_id = self._parse_key(session_key)
-        
-        # Serialize config and params into metadata for storage
-        # New schema stores these in metadata or separate columns?
-        # We will store in metadata under reserved keys to preserve interface.
         
         if hasattr(param, "model_dump"):
             param_data = param.model_dump(mode="json")
@@ -163,14 +148,10 @@ class SessionManager(SessionDataManager):
             )
 
     async def get_sessions(self, filters: dict[str, object] | None = None) -> list[str]:
-        # Logic for JSON contains on 'metadata'
         stmt = select(Session)
-        
+
         async with self._async_session() as session:
-             # Basic implementation without deep JSON filtering for now, or use mapped implementation
-             # If filters provided, query matching metadata
              if filters:
-                 # Postgres specific JSONB contains
                  stmt = stmt.where(Session.user_metadata.contains(filters))
              
              result = await session.execute(stmt)
@@ -193,7 +174,10 @@ class SessionManager(SessionDataManager):
         """List all sessions in a workspace."""
         async with self._async_session() as session:
             stmt = select(Session).where(Session.workspace_id == workspace_id)
-            # Todo: implement pagination
+            stmt = stmt.order_by(Session.created_at)
+            if cursor:
+                stmt = stmt.where(Session.session_id > cursor)
+            stmt = stmt.limit(limit)
             result = await session.execute(stmt)
             return list(result.scalars().all())
 
@@ -287,7 +271,5 @@ class SessionManager(SessionDataManager):
                 
             meta["_params"] = params
             
-            # Force update (SQLAlchemy tracks mutations on JSONB? sometimes tricky)
-            # Assigning new dict works.
             existing.user_metadata = meta
             await session.commit()

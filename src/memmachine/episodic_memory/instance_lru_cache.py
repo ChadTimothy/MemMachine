@@ -30,16 +30,7 @@ class Node:
 
 
 class MemoryInstanceCache:
-    """
-    Implement an LRU cache that manages memory instances.
-
-    Attributes:
-        capacity (int): The maximum number of items the cache can hold.
-        cache (dict): A dictionary mapping keys to Node objects for O(1) lookups.
-        head (Node): A sentinel head node for the doubly linked list.
-        tail (Node): A sentinel tail node for the doubly linked list.
-
-    """
+    """LRU cache that manages episodic memory instances with reference counting."""
 
     def __init__(self, capacity: int, max_lifetime: int) -> None:
         """Initialize the cache with capacity and lifetime limits."""
@@ -87,8 +78,7 @@ class MemoryInstanceCache:
         """Add a node to the front of the doubly linked list (right after head)."""
         node.prev = self.head
         node.next = self.head.next
-        if self.head.next:
-            self.head.next.prev = node
+        self.head.next.prev = node
         self.head.next = node
 
     async def clear(self) -> None:
@@ -118,12 +108,7 @@ class MemoryInstanceCache:
                 del self.cache[key]
 
     async def get(self, key: str | None) -> EpisodicMemory | None:
-        """
-        Retrieve an item from the cache.
-
-        Returns the value if the key exists, otherwise -1 (or None/raise KeyError).
-        Moves the accessed item to the front (most recently used).
-        """
+        """Retrieve an item from the cache, moving it to front. Returns None if missing."""
         ret: EpisodicMemory | None = None
         async with self._lock.write_lock():
             if key in self.cache:
@@ -196,7 +181,6 @@ class MemoryInstanceCache:
             return
         async with self._lock.write_lock():
             if key in self.cache:
-                # Update existing key's value and move it to the front
                 node = self.cache[key]
                 assert node.ref_count > 0
                 node.ref_count -= 1

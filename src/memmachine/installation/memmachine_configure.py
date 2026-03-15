@@ -3,16 +3,12 @@
 import logging
 import os
 import platform
-import subprocess
 import sys
 import tarfile
 import urllib.request
 import zipfile
 from abc import ABC, abstractmethod
 from pathlib import Path
-
-import psutil
-import requests
 
 from memmachine import setup_nltk
 from memmachine.installation.configuration_wizard import (
@@ -37,13 +33,9 @@ class Installer(ABC):
         """Initialize Installer with default installation directory."""
         self.install_dir = str(Path("memmachine-dependencies").resolve())
 
-
-
     @abstractmethod
     def get_run_script_type(self) -> ScriptType:
         """Get the script type for the installer."""
-
-
 
     def install(self, prompt: bool = True) -> None:
         """Install and configure MemMachine."""
@@ -68,9 +60,6 @@ class LinuxEnvironment:
         """Extract a .tar.gz file on Linux or macOS."""
         with tarfile.open(tar_path, "r:gz") as tar_ref:
             tar_ref.extractall(extract_to)
-
-
-
 
 
 
@@ -103,8 +92,6 @@ class LinuxInstaller(Installer):
         return base / "jdk-21"
 
 
-
-
 class MacosEnvironment(LinuxEnvironment):
     """Environment utilities for macOS installation."""
 
@@ -122,8 +109,6 @@ class MacosInstaller(Installer):
         return ScriptType.BASH
 
 
-
-
 class WindowsEnvironment:
     """Environment utilities for Windows installation."""
 
@@ -135,8 +120,6 @@ class WindowsEnvironment:
         """Extract zip file on Windows."""
         with zipfile.ZipFile(zip_path, "r") as zip_ref:
             zip_ref.extractall(extract_to)
-
-
 
 
 class WindowsInstaller(Installer):
@@ -152,8 +135,6 @@ class WindowsInstaller(Installer):
     def get_run_script_type(self) -> ScriptType:
         """Get the script type for Windows."""
         return ScriptType.POWERSHELL
-
-
 
 
 def install_memmachine() -> None:

@@ -1,22 +1,9 @@
 """API v2 specification models for request and response structures."""
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
-
-# Python 3.11+ has UTC as a constant, Python 3.10 uses timezone.utc
-try:
-    from datetime import UTC
-except ImportError:
-    UTC = timezone.utc
-
-from typing import Annotated, Any
-
-# Python 3.11+ has Self in typing, Python 3.10 uses typing_extensions
-try:
-    from typing import Self
-except ImportError:
-    from typing_extensions import Self
+from typing import Annotated, Any, Self
 
 import regex
 from pydantic import (

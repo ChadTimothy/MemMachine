@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from src.memmachine.common.rw_locks import AsyncRWLock, AsyncRWLockPool
+from memmachine.common.rw_locks import AsyncRWLock, AsyncRWLockPool
 
 
 @pytest.mark.asyncio

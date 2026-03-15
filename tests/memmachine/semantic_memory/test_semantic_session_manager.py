@@ -27,6 +27,8 @@ pytestmark = pytest.mark.asyncio
 class _SessionData:
     org_id: str
     project_id: str
+    workspace_id: str = "ws_legacy"
+    peer_id: str = "default"
 
 
 @pytest.fixture
@@ -296,7 +298,10 @@ async def test_add_message_uses_all_isolations(
 
     mock_semantic_service.add_message_to_sets.assert_awaited_once()
     args, kwargs = mock_semantic_service.add_message_to_sets.await_args
-    assert kwargs == {}
+    assert kwargs == {
+        "workspace_id": session_data.workspace_id,
+        "observer_peer_id": session_data.peer_id,
+    }
 
     assert args[0] == history_id
     assert set(args[1]) == {profile_id, session_id, user_set_id}
@@ -323,7 +328,10 @@ async def test_add_message_with_session_only_isolation(
 
     mock_semantic_service.add_message_to_sets.assert_awaited_once()
     args, kwargs = mock_semantic_service.add_message_to_sets.await_args
-    assert kwargs == {}
+    assert kwargs == {
+        "workspace_id": session_data.workspace_id,
+        "observer_peer_id": session_data.peer_id,
+    }
 
     project_id = mock_session_manager._generate_set_id(
         org_id=session_data.org_id,
@@ -432,6 +440,8 @@ async def test_add_feature_translates_to_single_set(
         "tag": "writing_style",
         "metadata": {"source": "test"},
         "citations": ["1", "2"],
+        "workspace_id": None,
+        "observer_peer_id": None,
     }
     assert feature_id == 101
 

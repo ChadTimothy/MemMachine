@@ -40,15 +40,12 @@ resources:
         pool_size: 5
         max_overflow: 10
     my_storage_id:
-      provider: neo4j
+      provider: falkordb
       config:
-        uri: 'bolt://localhost:7687'
-        username: neo4j
+        host: localhost
+        port: 6379
         password: <YOUR_PASSWORD_HERE>
-        max_connection_pool_size: 100
-        connection_acquisition_timeout: 60.0
-        range_index_creation_threshold: 10000
-        vector_index_creation_threshold: 10000
+        graph_name: memmachine
     sqlite_test:
       provider: sqlite
       config:

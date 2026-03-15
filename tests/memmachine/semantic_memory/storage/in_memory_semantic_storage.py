@@ -115,6 +115,8 @@ class InMemorySemanticStorage(SemanticStorage):
         value: str,
         tag: str,
         embedding: InstanceOf[np.ndarray],
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> FeatureIdT:
         metadata = dict(metadata or {}) or None
@@ -266,6 +268,8 @@ class InMemorySemanticStorage(SemanticStorage):
         set_ids: list[SetIdT] | None = None,
         limit: int | None = None,
         is_ingested: bool | None = None,
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
     ) -> list[EpisodeIdT]:
         async with self._lock:
             rows = self._history_rows_for_sets(set_ids)
@@ -282,6 +286,8 @@ class InMemorySemanticStorage(SemanticStorage):
         *,
         set_ids: list[SetIdT] | None = None,
         is_ingested: bool | None = None,
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
     ) -> int:
         async with self._lock:
             rows = self._history_rows_for_sets(set_ids)
@@ -293,14 +299,16 @@ class InMemorySemanticStorage(SemanticStorage):
         *,
         min_uningested_messages: int | None = None,
         older_than: datetime | None = None,
-    ) -> list[SetIdT]:
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
+    ) -> list[tuple[SetIdT, str, str]]:
         async with self._lock:
             if (
                 min_uningested_messages is None or min_uningested_messages <= 0
             ) and older_than is None:
-                return list(self._set_history_map.keys())
+                return [(sid, "", "") for sid in self._set_history_map.keys()]
 
-            set_ids: list[str] = []
+            set_ids: list[tuple[str, str, str]] = []
             for set_id, history_map in self._set_history_map.items():
                 meets_uningested_threshold = False
                 if min_uningested_messages is not None and min_uningested_messages > 0:
@@ -324,7 +332,7 @@ class InMemorySemanticStorage(SemanticStorage):
                     )
 
                 if meets_uningested_threshold or has_older_history:
-                    set_ids.append(set_id)
+                    set_ids.append((set_id, "", ""))
 
             return set_ids
 
@@ -427,6 +435,8 @@ class InMemorySemanticStorage(SemanticStorage):
         self,
         set_id: SetIdT,
         history_id: EpisodeIdT,
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
     ) -> None:
         async with self._lock:
             history_map = self._set_history_map.setdefault(set_id, {})
@@ -485,6 +495,8 @@ class InMemorySemanticStorage(SemanticStorage):
         *,
         set_id: SetIdT,
         history_ids: list[EpisodeIdT],
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
     ) -> None:
         if not history_ids:
             raise ValueError("No ids provided")

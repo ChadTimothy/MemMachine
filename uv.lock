@@ -1809,7 +1809,6 @@ dependencies = [
     { name = "langchain-aws" },
     { name = "memmachine-client" },
     { name = "memmachine-server" },
-    { name = "neo4j" },
     { name = "nltk" },
     { name = "openai" },
     { name = "passlib", extra = ["bcrypt"] },
@@ -1841,7 +1840,7 @@ dev = [
     { name = "pytest-cov" },
     { name = "pytest-xdist" },
     { name = "ruff" },
-    { name = "testcontainers", extra = ["neo4j"] },
+    { name = "testcontainers" },
     { name = "ty" },
 ]
 
@@ -1864,7 +1863,6 @@ requires-dist = [
     { name = "langchain-aws", specifier = ">=0.2.33" },
     { name = "memmachine-client", editable = "packages/client" },
     { name = "memmachine-server", editable = "packages/server" },
-    { name = "neo4j", specifier = ">=5.28.2" },
     { name = "nltk", specifier = ">=3.9.1" },
     { name = "openai", specifier = ">=1.104.2" },
     { name = "passlib", extras = ["bcrypt"], specifier = ">=1.7.4" },
@@ -1890,7 +1888,7 @@ dev = [
     { name = "pytest-cov", specifier = ">=7.0.0" },
     { name = "pytest-xdist", specifier = ">=3.8.0" },
     { name = "ruff", specifier = "~=0.14.0" },
-    { name = "testcontainers", extras = ["neo4j", "postgres"], specifier = ">=4.13.1" },
+    { name = "testcontainers", extras = ["postgres"], specifier = ">=4.13.1" },
     { name = "ty", specifier = "~=0.0.14" },
 ]
 
@@ -3702,11 +3700,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/fc/b3/c272537f3ea2f312555efeb86398cc382cd07b740d5f3c730918c36e64e1/testcontainers-4.13.3.tar.gz", hash = "sha256:9d82a7052c9a53c58b69e1dc31da8e7a715e8b3ec1c4df5027561b47e2efe646", size = 79064 }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/73/27/c2f24b19dafa197c514abe70eda69bc031c5152c6b1f1e5b20099e2ceedd/testcontainers-4.13.3-py3-none-any.whl", hash = "sha256:063278c4805ffa6dd85e56648a9da3036939e6c0ac1001e851c9276b19b05970", size = 124784 },
-]
-
-[package.optional-dependencies]
-neo4j = [
-    { name = "neo4j" },
 ]
 
 [[package]]

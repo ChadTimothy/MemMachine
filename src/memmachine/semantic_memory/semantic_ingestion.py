@@ -148,8 +148,6 @@ class IngestionService:
 
                 features = await self._semantic_storage.get_feature_set(
                     filter_expr=filter_expr,
-                    workspace_id=workspace_id,
-                    observer_peer_id=observer_peer_id,
                 )
 
                 try:
@@ -262,8 +260,6 @@ class IngestionService:
 
                     await self._semantic_storage.delete_feature_set(
                         filter_expr=filter_expr,
-                        workspace_id=workspace_id,
-                        observer_peer_id=observer_peer_id,
                     )
 
                 case _:
@@ -293,8 +289,6 @@ class IngestionService:
                 filter_expr=filter_expr,
                 tag_threshold=self._consolidation_threshold,
                 load_citations=True,
-                workspace_id=workspace_id,
-                observer_peer_id=observer_peer_id,
             )
 
             consolidation_sections: list[list[SemanticFeature]] = list(

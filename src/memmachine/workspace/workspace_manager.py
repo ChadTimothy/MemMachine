@@ -105,7 +105,7 @@ class WorkspaceManager:
         # Run a trivial query to force graph creation
         await graph.query("RETURN 1")
 
-        logger.info(f"Created workspace {workspace_id} (graph={graph_name})")
+        logger.info("Created workspace %s (graph=%s)", workspace_id, graph_name)
         return workspace
 
     async def get_workspace(self, workspace_id: str) -> Workspace | None:
@@ -143,8 +143,9 @@ class WorkspaceManager:
             await graph.delete()
         except Exception:
             logger.warning(
-                f"FalkorDB graph {graph_name} deletion failed (may not exist)",
+                "FalkorDB graph %s deletion failed (may not exist)",
+                graph_name,
                 exc_info=True,
             )
 
-        logger.info(f"Deleted workspace {workspace_id} (graph={graph_name})")
+        logger.info("Deleted workspace %s (graph=%s)", workspace_id, graph_name)

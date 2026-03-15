@@ -315,6 +315,7 @@ async def list_memories(
     description=RouterDoc.DELETE_EPISODIC_MEMORY,
 )
 async def delete_episodic_memory(
+    request: Request,
     spec: DeleteEpisodicMemorySpec,
     memmachine: Annotated[MemMachine, Depends(get_memmachine)],
 ) -> None:
@@ -1071,17 +1072,9 @@ async def health_check() -> dict[str, str]:
 def load_v2_api_router(app: FastAPI, *, with_config_api: bool = False) -> APIRouter:
     """Load the API v2 router."""
     from memmachine.server.api_v2.auth import auth_router
-    from memmachine.server.api_v2.workspaces import workspace_router
-    from memmachine.server.api_v2.peers import peer_router
-    from memmachine.server.api_v2.sessions import session_router
-    from memmachine.server.api_v2.memories import memory_router
 
     app.include_router(router, prefix="/api/v2")
     app.include_router(auth_router, prefix="/api/v2")
-    app.include_router(workspace_router, prefix="/api/v2")
-    app.include_router(peer_router, prefix="/api/v2")
-    app.include_router(session_router, prefix="/api/v2")
-    app.include_router(memory_router, prefix="/api/v2")
     if with_config_api:
         app.include_router(config_router, prefix="/api/v2")
     return router

@@ -56,6 +56,8 @@ class MockSemanticStorage(SemanticStorage):
         value: str,
         tag: str,
         embedding: InstanceOf[np.ndarray],
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> FeatureIdT:
         return await self.add_feature_mock(
@@ -148,6 +150,8 @@ class MockSemanticStorage(SemanticStorage):
         set_ids: list[SetIdT] | None = None,
         limit: int | None = None,
         is_ingested: bool | None = None,
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
     ) -> list[EpisodeIdT]:
         return await self.get_history_messages_mock(
             set_ids=set_ids,
@@ -160,10 +164,18 @@ class MockSemanticStorage(SemanticStorage):
         *,
         set_ids: list[SetIdT] | None = None,
         is_ingested: bool | None = None,
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
     ) -> int:
         raise NotImplementedError
 
-    async def add_history_to_set(self, set_id: SetIdT, history_id: EpisodeIdT) -> None:
+    async def add_history_to_set(
+        self,
+        set_id: SetIdT,
+        history_id: EpisodeIdT,
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
+    ) -> None:
         raise NotImplementedError
 
     async def mark_messages_ingested(
@@ -171,6 +183,8 @@ class MockSemanticStorage(SemanticStorage):
         *,
         set_id: SetIdT,
         history_ids: list[EpisodeIdT],
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
     ) -> None:
         await self.mark_messages_ingested_mock(set_id=set_id, ids=history_ids)
 
@@ -182,7 +196,9 @@ class MockSemanticStorage(SemanticStorage):
         *,
         min_uningested_messages: int | None = None,
         older_than: datetime | None = None,
-    ) -> list[SetIdT]:
+        workspace_id: str | None = None,
+        observer_peer_id: str | None = None,
+    ) -> list[tuple[SetIdT, str, str]]:
         raise NotImplementedError
 
     async def get_set_ids_starts_with(self, prefix: str) -> list[SetIdT]:

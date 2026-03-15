@@ -85,11 +85,7 @@ class SemanticFeature(BaseModel):
 
         for f in features:
             key = (f.category, f.tag, f.feature_name)
-
-            if key not in grouped_features:
-                grouped_features[key] = []
-
-            grouped_features[key].append(f)
+            grouped_features.setdefault(key, []).append(f)
 
         return grouped_features
 
@@ -100,12 +96,7 @@ class SemanticFeature(BaseModel):
         grouped_features: dict[str, list[SemanticFeature]] = {}
 
         for f in features:
-            key = f.tag
-
-            if key not in grouped_features:
-                grouped_features[key] = []
-
-            grouped_features[key].append(f)
+            grouped_features.setdefault(f.tag, []).append(f)
 
         return grouped_features
 

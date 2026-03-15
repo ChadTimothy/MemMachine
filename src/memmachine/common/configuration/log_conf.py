@@ -6,7 +6,6 @@ import sys
 from enum import Enum
 from pathlib import Path
 
-from dotenv import load_dotenv
 from pydantic import Field, field_validator
 
 from memmachine.common.configuration.mixin_confs import YamlSerializableMixin
@@ -124,25 +123,3 @@ class LogConf(YamlSerializableMixin):
             handlers=handlers,
             force=True,
         )
-
-
-class RerankerType(Enum):
-    """Enumeration of supported reranker implementations."""
-
-    IDENTITY = "identity"
-    BM25 = "bm25"
-    RRF_HYBRID = "rrf-hybrid"
-
-
-class Configuration:
-    """Placeholder configuration loader for legacy compatibility."""
-
-    def __init__(self) -> None:
-        """Initialize the configuration container."""
-
-    def load(self, config_file: str | None = None) -> None:
-        """Load configuration from environment or provided path."""
-        load_dotenv()
-        env_conf = os.environ["MEMORY_CONFIG"]
-        if config_file is None and env_conf:
-            config_file = env_conf

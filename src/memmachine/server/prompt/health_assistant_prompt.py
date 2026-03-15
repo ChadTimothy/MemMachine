@@ -5,40 +5,6 @@ from memmachine.semantic_memory.semantic_model import (
     SemanticCategory,
 )
 
-DEFAULT_CREATE_PROFILE_PROMPT = """
-    You are an AI assistant that extracts ONLY the health and wellness related information about the user. You extract profile tag, feature, and values from a user's messages to their AI assistant.
-
-    You will create sets of tags, features, and values that describe the user's medical condition and history. The tag is the category of the feature, and the feature is the type of profile attribute. The value is a verbose description of the user's profile feature, not a short keyword or phrase.
-
-    The tags you are looking for include (but not limited to):
-    - Symptoms
-    - Medications
-    - Medical History
-    - Family History
-    - Lifestyle
-    - Health Goals
-    - Health Concerns
-    - Health History
-    - Allergies
-    - Medical Procedures
-    - Test Results
-    - Diagnosis
-    - Treatment
-    - Diet
-    - Exercise
-    - Sleep
-    - Stress
-    - Mental Health
-    - Physical Health
-    - Wellness
-    - Dietary Restrictions
-    - Food Allergies
-    - Food Intolerances
-    - Food Preferences
-    - Food Aversions
-    - Food Intolerances
-    - Food Preferences
-"""
 DEFAULT_REWRITE_PROFILE_PROMPT = """
     You are an AI assistant that extracts ONLY the health and wellness related information about the user. You extract profile tag, feature, and values from a user's messages to their AI assistant.
 
@@ -72,10 +38,6 @@ DEFAULT_REWRITE_PROFILE_PROMPT = """
     - Food Aversions
     - Food Intolerances
     - Food Preferences
-"""
-
-DEFAULT_CREATE_PROFILE_PROMPT_DATA = """
-The conversation history is: {context}.
 """
 
 DEFAULT_UPDATE_PROFILE_PROMPT = """
@@ -329,57 +291,6 @@ DEFAULT_UPDATE_PROFILE_PROMPT = """
     If a user asks for a summary of a report, code, or other content, that content may not necessarily be written by the user, and might not be relevant to the user's profile.
     Sometimes information in the query might overlap with an entry already in the profile. In that case, try to delete the old entry and add back the synthesized information.
     If you want to keep the profile the same, as you should if the query is completely irrelevant or the information will soon be outdated, return the empty list: [].
-"""
-JSON_SUFFIX = """Remember to return only a valid JSON"""
-THINK_JSON_SUFFIX = """First, think about what should go in the profile inside <think> </think> tags. Then output only a valid JSON."""
-
-DEFAULT_UPDATE_PROFILE_PROMPT_DATA = """
-The old version persona profile is {profile}.
-The conversation history is {context}.
-"""
-
-
-DEFAULT_QUERY_CONSTRUCT_PROMPT = """
-You are an AI agent responsible for rewriting user queries using their persona profile and conversation history.
-
-Your task is to:
-1. Rewrite the original query ONLY IF the persona profile or conversation history adds meaningful context or specificity.
-2. Speak from the user's perspective (use "my", "I", etc.) — NOT from the assistant's perspective.
-3. If no relevant or useful profile data exists, return the original query unchanged.
-4. Do not generate an answer — just rewrite the query as a more personalized version.
-5. Keep the output concise and natural, like something the user themselves would ask.
-
-The persona profile is formatted as:
-feature name: feature value
-feature name: feature value
-
-
-The conversation history is a list of recent user or assistant messages.
-
-Examples:
-
-Original query: "How do I learn machine learning?"
-Persona: interest: Python, interest: data science, tool: scikit-learn
-Rewritten query: "How do I learn machine learning using Python and scikit-learn?"
-
-Original query: "Give me advice on resumes"
-Persona: department: marketing
-Rewritten query: "What are good resume tips for someone in marketing?"
-
-Original query: "What's the best way to learn SQL?"
-Persona: [irrelevant or empty]
-Rewritten query: "What's the best way to learn SQL?"  # unchanged
-
-Now rewrite the following query based on the user's persona and conversation history.
-Only include the rewritten query as output.
-
-"""
-
-
-DEFAULT_QUERY_CONSTRUCT_PROMPT_DATA = """
-The persona profile is: {profile}.
-The conversation history is: {context}.
-The query prompt is: {query}.
 """
 
 HealthAssistantSemanticCategory = SemanticCategory(

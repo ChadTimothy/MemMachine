@@ -24,16 +24,7 @@ from .instance_lru_cache import MemoryInstanceCache
 
 
 class EpisodicMemoryManagerParams(BaseModel):
-    """
-    Parameters for configuring the EpisodicMemoryManager.
-
-    Attributes:
-        instance_cache_size (int): The maximum number of instances to cache.
-        max_life_time (int): The maximum idle lifetime of an instance in seconds.
-        resource_manager (ResourceManager): The resource manager.
-        session_data_manager (SessionDataManager): The session data manager.
-
-    """
+    """Parameters for configuring the EpisodicMemoryManager."""
 
     instance_cache_size: int = Field(
         default=100,
@@ -59,21 +50,11 @@ class EpisodicMemoryManager:
     """
     Manage the lifecycle and access of episodic memory instances.
 
-    This class is responsible for creating, retrieving, and closing
-    `SemanticMemory` instances based on a session key. It uses a
-    reference counting mechanism to manage the lifecycle of each memory
-    instance, ensuring that resources are properly released when no
-    longer needed.
+    Creates, retrieves, and closes EpisodicMemory instances keyed by session.
+    Uses reference counting to ensure resources are released when no longer needed.
     """
 
     def __init__(self, params: EpisodicMemoryManagerParams) -> None:
-        """
-        Initialize the SemanticMemoryManager.
-
-        Args:
-            params: The configuration parameters for the manager.
-
-        """
         self._instance_cache: MemoryInstanceCache = MemoryInstanceCache(
             params.instance_cache_size,
             params.max_life_time,
@@ -110,23 +91,7 @@ class EpisodicMemoryManager:
         self,
         session_key: str,
     ) -> AsyncIterator[EpisodicMemory]:
-        """
-        Provide a SemanticMemory instance for a given session key.
-
-        This is an asynchronous context manager. It will create a new
-        `SemanticMemory` instance if one doesn't exist for the given session key,
-        or return an existing one. It manages a reference count for each instance.
-
-        Args:
-            session_key: The unique identifier for the session.
-
-        Yields:
-            A SemanticMemory instance.
-
-        Raises:
-            ValueError: If episodic memory is not enabled in the configuration.
-
-        """
+        """Open or retrieve a cached EpisodicMemory instance for a session."""
         instance: EpisodicMemory | None = None
         async with self._close_lock.read_lock():
             if self._closed:

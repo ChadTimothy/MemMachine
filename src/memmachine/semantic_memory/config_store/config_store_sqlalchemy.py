@@ -237,18 +237,12 @@ class SemanticConfigStorageSqlAlchemy(SemanticConfigStorage):
 
     async def delete_all(self) -> None:
         async with self._create_session() as session:
-            result = await session.execute(delete(SetIdResources))
-            result.close()
-            result = await session.execute(delete(SetIdSetType))
-            result.close()
-            result = await session.execute(delete(Category))
-            result.close()
-            result = await session.execute(delete(Tag))
-            result.close()
-            result = await session.execute(delete(SetType))
-            result.close()
-            result = await session.execute(delete(DisabledDefaultCategories))
-            result.close()
+            await session.execute(delete(SetIdResources))
+            await session.execute(delete(SetIdSetType))
+            await session.execute(delete(Category))
+            await session.execute(delete(Tag))
+            await session.execute(delete(SetType))
+            await session.execute(delete(DisabledDefaultCategories))
 
             await session.commit()
 
@@ -283,8 +277,7 @@ class SemanticConfigStorageSqlAlchemy(SemanticConfigStorage):
         )
 
         async with self._create_session() as session:
-            result = await session.execute(stmt)
-            result.close()
+            await session.execute(stmt)
             await session.commit()
 
     async def get_setid_config(
@@ -377,8 +370,7 @@ class SemanticConfigStorageSqlAlchemy(SemanticConfigStorage):
         )
 
         async with self._create_session() as session:
-            result = await session.execute(stmt)
-            result.close()
+            await session.execute(stmt)
             await session.commit()
 
     async def create_set_type_category(
@@ -563,14 +555,12 @@ class SemanticConfigStorageSqlAlchemy(SemanticConfigStorage):
         category_id_int = int(category_id)
 
         async with self._create_session() as session:
-            result = await session.execute(
+            await session.execute(
                 delete(Tag).where(Tag.category_id == category_id_int)
             )
-            result.close()
-            result = await session.execute(
+            await session.execute(
                 delete(Category).where(Category.id == category_id_int)
             )
-            result.close()
 
             await session.commit()
 
@@ -598,8 +588,7 @@ class SemanticConfigStorageSqlAlchemy(SemanticConfigStorage):
         )
 
         async with self._create_session() as session:
-            result = await session.execute(stmt)
-            result.close()
+            await session.execute(stmt)
             await session.commit()
 
     async def remove_disabled_category_from_setid(
@@ -614,8 +603,7 @@ class SemanticConfigStorageSqlAlchemy(SemanticConfigStorage):
         )
 
         async with self._create_session() as session:
-            result = await session.execute(stmt)
-            result.close()
+            await session.execute(stmt)
             await session.commit()
 
     async def get_tag(
@@ -689,8 +677,7 @@ class SemanticConfigStorageSqlAlchemy(SemanticConfigStorage):
         )
 
         async with self._create_session() as session:
-            result = await session.execute(stmt)
-            result.close()
+            await session.execute(stmt)
             await session.commit()
 
     async def delete_tag(
@@ -701,8 +688,7 @@ class SemanticConfigStorageSqlAlchemy(SemanticConfigStorage):
         tag_id_int = int(tag_id)
 
         async with self._create_session() as session:
-            result = await session.execute(delete(Tag).where(Tag.id == tag_id_int))
-            result.close()
+            await session.execute(delete(Tag).where(Tag.id == tag_id_int))
             await session.commit()
 
     async def add_set_type_id(
@@ -772,6 +758,5 @@ class SemanticConfigStorageSqlAlchemy(SemanticConfigStorage):
         stmt = delete(SetType).where(SetType.id == int(set_type_id))
 
         async with self._create_session() as session:
-            result = await session.execute(stmt)
-            result.close()
+            await session.execute(stmt)
             await session.commit()

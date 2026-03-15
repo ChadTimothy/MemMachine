@@ -64,7 +64,6 @@ logger = logging.getLogger(__name__)
 class ConfigurationWizard:
     """Interactive configuration wizard for MemMachine."""
 
-
     SQLITE_DB_ID = "sqlite_db"
     LANGUAGE_MODEL_NAME = "llm_model"
     EMBEDDER_NAME = "my_embedder"
@@ -74,7 +73,6 @@ class ConfigurationWizard:
     class Params:
         """Parameters for the configuration wizard."""
 
-
         destination: str
         prompt: bool = False
 
@@ -83,7 +81,6 @@ class ConfigurationWizard:
         self.destination: Path = Path(args.destination)
         self.configuration_path: Path = Path(self.destination, "cfg.yml")
         self.prompt: bool = args.prompt
-
 
     def run_wizard(self) -> str:
         """Run the configuration wizard and write the configuration file."""
@@ -306,8 +303,6 @@ class ConfigurationWizard:
         return DatabasesConf(
             relational_db_confs={self.SQLITE_DB_ID: sqlite_db_conf},
         )
-
-
 
     @cached_property
     def api_key(self) -> str:

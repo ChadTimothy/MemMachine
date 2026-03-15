@@ -69,31 +69,29 @@ def test_user_id_with_empty_env(monkeypatch):
 
 
 def assert_proj_id(proj_id: str) -> None:
-    pattern = r"^mcp-user-0x\w+$"
+    pattern = r"^mcp-peer-0x\w+$"
     if not re.match(pattern, proj_id):
         raise ValueError(f"Invalid proj_id: {proj_id}")
 
 
 def assert_user_id(user_id: str) -> None:
-    pattern = r"^user-0x\w+$"
+    pattern = r"^peer-0x\w+$"
     if not re.match(pattern, user_id):
         raise ValueError(f"Invalid user_id: {user_id}")
 
 
 def test_default_param_values():
     params = Params()
-    assert params.org_id == "mcp-universal"
+    assert params.org_id == "ws_legacy"
     assert_proj_id(params.proj_id)
     assert_user_id(params.user_id)
 
 
 def test_user_id_field_filled_by_env(monkeypatch):
     """Should accept model creation with missing user_id if env var exists."""
-    # Note: This depends on whether you allow missing field — Pydantic will
-    # normally require user_id unless you make it Optional[str]
     monkeypatch.setenv("MM_USER_ID", "env_only")
     params = Params()
-    assert params.org_id == "mcp-universal"
+    assert params.org_id == "ws_legacy"
     assert params.proj_id == "mcp-env_only"
     assert params.user_id == "env_only"
 
@@ -114,7 +112,7 @@ def test_add_memory_param_get_new_episode(params):
     message = spec.messages[0]
     assert message.timestamp is not None
     assert message.producer == "usr"
-    assert message.produced_for == "unknown"
+    assert message.produced_for == ""
     assert message.content == "Hello memory!"
     assert message.role == "user"
     assert spec.org_id == "org"
@@ -175,9 +173,9 @@ async def test_add_memory_success(mock_add, params, mcp_client):
         name="add_memory",
         arguments={
             "content": "hello memory",
-            "org_id": params.org_id,
-            "proj_id": params.proj_id,
-            "user_id": params.user_id,
+            "workspace_id": params.workspace_id,
+            "peer_id": params.peer_id,
+            "session_id": params.session_id,
         },
     )
     mock_add.assert_awaited_once()
@@ -196,9 +194,9 @@ async def test_add_memory_failure(mock_add, params, mcp_client):
         name="add_memory",
         arguments={
             "content": "hello memory",
-            "org_id": params.org_id,
-            "proj_id": params.proj_id,
-            "user_id": params.user_id,
+            "workspace_id": params.workspace_id,
+            "peer_id": params.peer_id,
+            "session_id": params.session_id,
         },
     )
     assert result.data is not None
@@ -214,9 +212,9 @@ async def test_search_memory_failure(mock_search, params, mcp_client):
     result = await mcp_client.call_tool(
         name="search_memory",
         arguments={
-            "org_id": params.org_id,
-            "proj_id": params.proj_id,
-            "user_id": params.user_id,
+            "workspace_id": params.workspace_id,
+            "peer_id": params.peer_id,
+            "session_id": params.session_id,
             "query": "find me",
         },
     )
@@ -237,9 +235,9 @@ async def test_search_memory_variants(mock_search, params, mcp_client):
     result = await mcp_client.call_tool(
         name="search_memory",
         arguments={
-            "org_id": params.org_id,
-            "proj_id": params.proj_id,
-            "user_id": params.user_id,
+            "workspace_id": params.workspace_id,
+            "peer_id": params.peer_id,
+            "session_id": params.session_id,
             "query": "find me",
         },
     )
@@ -256,8 +254,8 @@ async def test_delete_memory_success(mock_delete, params, mcp_client):
     result = await mcp_client.call_tool(
         name="delete_memory",
         arguments={
-            "org_id": params.org_id,
-            "proj_id": params.proj_id,
+            "workspace_id": params.workspace_id,
+            "session_id": params.session_id,
             "episodic_memory_uids": ["episode1"],
             "semantic_memory_uids": ["semantic1"],
         },
@@ -277,8 +275,8 @@ async def test_delete_memory_failure(mock_delete, params, mcp_client):
     result = await mcp_client.call_tool(
         name="delete_memory",
         arguments={
-            "org_id": params.org_id,
-            "proj_id": params.proj_id,
+            "workspace_id": params.workspace_id,
+            "session_id": params.session_id,
             "episodic_memory_uids": ["episode1"],
             "semantic_memory_uids": ["semantic1"],
         },
